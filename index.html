@@ -43,8 +43,8 @@ main{max-width:760px;padding:12px 10px 20px}.layout{grid-template-columns:minmax
 td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 #rSave{min-height:54px;font-size:17px}
 @media print{.menu{display:none!important}body{padding:0}header{position:static}td.day,th.dayc{position:static}}
-#allPrint{display:none}.ph0{text-align:center;font-size:13px;font-weight:bold;margin:0 0 7px}.pm0{display:flex;justify-content:space-between;font-size:9px;margin-bottom:6px}
-@media print{body.pall #vReal,body.pall #vSet{display:none!important}body.pall #allPrint{display:block}.allp-s{break-after:page}.allp-s:last-child{break-after:auto}}
+#pv{display:none}body.pall #pv{display:block}body.pall #vReal,body.pall #vSet,body.pall header,body.pall .ver{display:none!important}body.pall{padding-bottom:0}#pvBar{position:sticky;top:0;z-index:7;display:flex;gap:8px;padding:10px;background:var(--nav)}#pvBar .btn{flex:1}#allPrint{padding:8px}.allp-s{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;overflow-x:auto}.ph0{text-align:center;font-size:13px;font-weight:bold;margin:0 0 7px}.pm0{display:flex;justify-content:space-between;font-size:9px;margin-bottom:6px}
+@media print{#allPrint{padding:0}.allp-s{break-after:page;padding:0;margin:0;border-radius:0;overflow:visible}.allp-s:last-child{break-after:auto}}
 *{-webkit-tap-highlight-color:transparent}.btn:focus,.btn:focus-visible{outline:none}.btn:active{transform:scale(.97)}
 .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--orange);box-shadow:0 0 0 3px #ed8b2f33}
 .menu{gap:10px}.menu .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;line-height:1.1;font-weight:700;transition:transform .08s,background .15s}
@@ -130,8 +130,8 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 <div class="tablewrap"><table><thead><tr><th class="dayc">Day</th><th>Start Date</th><th>Gas Starting Time</th><th>Starting Hour Meter</th><th>End Date</th><th>Ending Time</th><th>End Hour Meter</th><th>Hours per Gas</th></tr></thead><tbody id="rows"><tr><td colspan="8">Enter monthly readings and select Generate.</td></tr></tbody><tfoot id="foot"></tfoot></table></div>
 </section>
 </div>
-<div class="ver no-print">Gas System · v14</div></div></main>
-<div id="allPrint"></div>
+<div class="ver no-print">Gas System · v12.1.1</div></div></main>
+<div id="pv"><div id="pvBar" class="no-print"><button class="btn" id="pvBack" type="button">← Back</button><button class="btn primary" id="pvPrint" type="button">🖨 Print / Save PDF</button></div><div id="allPrint"></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
@@ -153,6 +153,7 @@ function renderOutages(){
 $('addOutage').onclick=()=>{
  const from=$('oFrom').value,to=$('oTo').value,type=$('oType').value;
  const outRaw=$('oOutMeter').value,retRaw=$('oRetMeter').value;
+ if(!$('forklift').value){alert('Select a forklift first.');return}
  if(!from||!to){alert('Select both the taken-out date and the returned date.');return}
  if(to<from){alert('Returned date must be the same as or after the taken-out date.');return}
  if(outRaw===''){alert('Enter the hour-meter reading when the forklift was taken out.');return}
@@ -294,6 +295,48 @@ let recs=LS('fge_rec')||[],cfg=Object.assign({fl:[],co:{},win:24},LS('fge_cfg')|
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);let touched=false;
 recs.forEach(r=>{if(!r.id){r.id=uid();r.createdAt=r.createdAt||Date.now();r.updatedAt=r.createdAt}});LS('fge_rec',recs);
 const saveCfg=()=>{cfg.ts=Date.now();LS('fge_cfg',cfg);Cloud.pushCfg()};
+const FB = {
+  apiKey: "AIzaSyBzgqcp5zM_Ny95DGqlMwUikiG49zQ_LVw",
+  authDomain: "lion-brewery-app.firebaseapp.com",
+  projectId: "lion-brewery-app",
+  storageBucket: "lion-brewery-app.firebasestorage.app",
+  messagingSenderId: "770106674062",
+  appId: "1:770106674062:web:7778041fecde71bbb1f2df"
+};
+const Cloud=(()=>{
+ let db=null,ready=false,started=false,reason='';
+ const base='https://www.gstatic.com/firebasejs/10.12.2/',L={ok:['\u25CF Synced','#16a34a'],off:['\u25CF Not synced','#6b7280'],err:['\u25CF Sync problem','#dc2626'],busy:['\u25CF Syncing...','#d97706']};
+ function st(k,r){reason=r||'';const e=$('cloudStatus');e.textContent=L[k][0];e.style.background=L[k][1];e.dataset.state=k}
+ const js=src=>new Promise((res,rej)=>{const t=document.createElement('script');t.src=src;t.onload=res;t.onerror=()=>rej(new Error('Could not load Firebase files (check internet)'));document.head.appendChild(t)});
+ const guard=async fn=>{if(!ready)return;try{await fn();st('ok')}catch(e){st('err',e.code||e.message)}};
+ const push=r=>guard(()=>db.collection('gas_logs').doc(r.id).set(r));
+ const del=id=>guard(()=>db.collection('gas_logs').doc(id).delete());
+ const pushCfg=()=>guard(()=>db.collection('gas_config').doc('main').set({json:JSON.stringify({fl:cfg.fl,co:cfg.co}),updatedAt:cfg.ts||0}));
+ const pushEst=()=>guard(()=>db.collection('gas_config').doc('est').set({json:JSON.stringify(E.d),updatedAt:E.ts||0}));
+ function onLogs(snap,first){let ch=false;
+  snap.docChanges().forEach(c=>{const id=c.doc.id,i=recs.findIndex(x=>x.id===id);
+   if(c.type==='removed'){if(i>=0){recs.splice(i,1);ch=true}return}
+   const r=c.doc.data();if(i<0){recs.push(r);ch=true}else if((r.updatedAt||0)>(recs[i].updatedAt||0)){recs[i]=r;ch=true}});
+  if(first){const m=new Map(snap.docs.map(d=>[d.id,d.data()]));recs.forEach(l=>{const r=m.get(l.id);if(!r||(l.updatedAt||0)>(r.updatedAt||0))push(l)})}
+  if(ch){LS('fge_rec',recs);renderReal()}st('ok')}
+ function onCfg(doc){if(!doc.exists){if(cfg.fl.length)pushCfg();return}
+  const d=doc.data(),t=d.updatedAt||0;
+  if(t>(cfg.ts||0)){const j=JSON.parse(d.json);cfg.fl=j.fl||[];cfg.co=j.co||{};cfg.ts=t;LS('fge_cfg',cfg);lists();$('sFl').value=slines();renderReal()}else if(t<(cfg.ts||0))pushCfg()}
+ function onEst(doc){if(!doc.exists){if(Object.keys(E.d).length)pushEst();return}
+  const d=doc.data(),t=d.updatedAt||0;
+  if(t>(E.ts||0)){E.d=JSON.parse(d.json);E.ts=t;LS('fge_est2',E);eLoad()}else if(t<(E.ts||0))pushEst()}
+ async function start(){if(started)return;started=true;
+  if(!navigator.onLine){started=false;st('off','No internet');window.addEventListener('online',start,{once:true});return}
+  st('busy');
+  try{if(!window.firebase){for(const f of ['app','auth','firestore'])await js(base+'firebase-'+f+'-compat.js')}
+   if(!firebase.apps.length)firebase.initializeApp(FB);await firebase.auth().signInAnonymously();
+   db=firebase.firestore();ready=true;let first=true;const er=e=>st('err',e.code||e.message);
+   db.collection('gas_config').doc('main').onSnapshot(onCfg,er);db.collection('gas_config').doc('est').onSnapshot(onEst,er);
+   db.collection('gas_logs').onSnapshot(s=>{const f=first;first=false;onLogs(s,f)},er);
+  }catch(e){started=false;ready=false;st('err',e.code||e.message)}}
+ return {start,push,del,pushCfg,pushEst,info:()=>{const k=$('cloudStatus').dataset.state;alert(k==='ok'?'Synced. Data is shared with every phone that uses this app.':(reason||'Working offline. Data is kept on this phone and will sync later.'))}};
+})();
+
 const cmp=(a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1;
 const forkRecs=f=>recs.filter(r=>r.f===f).sort(cmp);
 function show(v){['vReal','vSet'].forEach(id=>$(id).classList.toggle('hidden',id!==v));$('goReal').classList.toggle('on',v==='vReal');$('goSet').classList.toggle('on',v==='vSet')}
@@ -460,126 +503,19 @@ function eLoad(){
 if(E.cur.month)$('month').value=E.cur.month;
 ['month','forklift'].forEach(id=>$(id).addEventListener('change',eLoad));
 ['startDate','startMeter','endMeter'].forEach(id=>$(id).addEventListener('change',eSave));
-
-// ===== Built-in PDF maker (works on phones where window.print() does nothing) =====
-const PDFX=(()=>{
- const W=595,H=842,MX=28,MT=30;
- const ascii=t=>String(t).replace(/[\u2013\u2014\u2212]/g,'-').replace(/\u2192/g,'->').replace(/\u00b7/g,'.').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[^\x20-\x7e]/g,'?');
- const esc=t=>ascii(t).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
- // Helvetica widths (approx., per 1000 em) for wrapping / centring
- const AW={' ':278,'!':278,'"':355,'#':556,'$':556,'%':889,'&':667,"'":191,'(':333,')':333,'*':389,'+':584,',':278,'-':333,'.':278,'/':278,':':278,';':278,'<':584,'=':584,'>':584,'?':556,'@':1015,'I':278,'J':500,'M':833,'W':944,'f':278,'i':222,'j':222,'l':222,'m':833,'r':333,'t':278,'w':722};
- const cw=c=>AW[c]!==undefined?AW[c]:(c>='0'&&c<='9'?556:(c>='A'&&c<='Z'?667:556));
- const tw=(t,sz,b)=>{t=ascii(t);let w=0;for(const c of t)w+=cw(c);return w*sz/1000*(b?1.07:1)};
- function wrap(t,w,sz,b){t=ascii(t);if(tw(t,sz,b)<=w)return [t];const words=t.split(' '),out=[];let cur='';
-  for(const wd of words){const nx=cur?cur+' '+wd:wd;if(tw(nx,sz,b)<=w)cur=nx;else{if(cur)out.push(cur);cur=wd}}
-  if(cur)out.push(cur);return out}
- function readTable(tbl){
-  const head=[...tbl.querySelectorAll('thead th')].map(x=>x.textContent.trim());
-  const body=[...tbl.querySelectorAll('tbody tr')].map(tr=>[...tr.children].map(td=>({t:td.textContent.trim(),span:td.colSpan||1})));
-  const foot=[...tbl.querySelectorAll('tfoot tr')].map(tr=>[...tr.children].map(td=>({t:td.textContent.trim(),span:td.colSpan||1})));
-  return {head,body,foot}}
- function build(sections){
-  const pages=[];
-  sections.forEach(sec=>{
-   const T=readTable(sec.table),n=T.head.length||8;
-   const wts=Array.from({length:n},(_,i)=>i===0?.6:1),sum=wts.reduce((a,b)=>a+b,0),tableW=W-2*MX;
-   const cws=wts.map(x=>x/sum*tableW),cx=[MX];cws.forEach((w,i)=>cx.push(cx[i]+w));
-   let ops=[];let y=H-MT;
-   const text=(t,x,yy,sz,b)=>ops.push(`BT /${b?'F2':'F1'} ${sz} Tf ${x.toFixed(2)} ${yy.toFixed(2)} Td (${esc(t)}) Tj ET`);
-   const rect=(x,yy,w,h,fill)=>{if(fill)ops.push(`${fill} rg ${x.toFixed(2)} ${yy.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f 0 g`)};
-   const box=(x,yy,w,h)=>ops.push(`0.5 w 0.35 G ${x.toFixed(2)} ${yy.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re S`);
-   const newPage=()=>{pages.push(ops.join('\n'));ops=[];y=H-MT};
-   const title='FORKLIFT GAS CONSUMPTION';
-   text(title,(W-tw(title,13,true))/2,y-10,13,true);y-=24;
-   text('Month: '+sec.month,MX,y-8,9,false);
-   const fl='Forklift No: '+sec.forklift;text(fl,W-MX-tw(fl,9,false),y-8,9,false);y-=18;
-   // header
-   const hs=6.5;let hl=T.head.map((t,i)=>wrap(t,cws[i]-4,hs,true)),hh=Math.max(...hl.map(l=>l.length))*(hs+1.5)+6;
-   rect(MX,y-hh,tableW,hh,'0.91 0.93 0.94');
-   hl.forEach((ls,i)=>{box(cx[i],y-hh,cws[i],hh);ls.forEach((l,k)=>text(l,cx[i]+(cws[i]-tw(l,hs,true))/2,y-8-k*(hs+1.5),hs,true))});
-   y-=hh;
-   const avail=y-MT-30,nrows=T.body.length;let rh=Math.min(16,Math.max(10,avail/(nrows+1.5)));
-   const fs=Math.min(8,rh-3.5);
-   const drawRow=(cells,isSum)=>{
-    if(y-rh<MT){newPage()}
-    let ci=0;
-    if(isSum)rect(MX,y-rh,tableW,rh,'0.91 0.93 0.94');
-    cells.forEach(c=>{const x0=cx[ci],w=cx[Math.min(ci+c.span,n)]-x0;box(x0,y-rh,w,rh);
-     let t=c.t,sz=isSum?fs+1:fs;while(tw(t,sz,isSum)>w-3&&sz>4.5)sz-=.5;
-     if(tw(t,sz,isSum)>w-3){while(t.length>1&&tw(t+'..',sz,isSum)>w-3)t=t.slice(0,-1);t+='..'}
-     const x=c.span>1||ci===0&&!isSum?x0+(w-tw(t,sz,isSum))/2:x0+(w-tw(t,sz,isSum))/2;
-     text(t,x,y-rh+(rh-sz)/2+sz*.2,sz,isSum);ci+=c.span});
-    y-=rh};
-   T.body.forEach(r=>drawRow(r,false));
-   T.foot.forEach(r=>{rh=Math.max(rh,16);drawRow(r,true)});
-   pages.push(ops.join('\n'));ops=[];
-  });
-  return pages}
- function pdf(pages){
-  const objs=[];const add=s=>{objs.push(s);return objs.length};
-  add('<< /Type /Catalog /Pages 2 0 R >>');add('PLACEHOLDER');
-  const f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-  const f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-  const kids=[];
-  pages.forEach(c=>{const ci=add(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
-   const pi=add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${ci} 0 R >>`);kids.push(pi+' 0 R')});
-  objs[1]=`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
-  let out='%PDF-1.4\n';const off=[];
-  objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
-  const xr=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('');
-  out+=`trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
-  const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;
-  return new Blob([u],{type:'application/pdf'})}
- async function deliver(blob,name,info){
-  const url=URL.createObjectURL(blob);
-  const old=document.getElementById('pdfSheet');if(old)old.remove();
-  const o=document.createElement('div');o.id='pdfSheet';
-  o.style.cssText='position:fixed;inset:0;background:#000b;z-index:50;display:flex;align-items:flex-end;justify-content:center';
-  const canShare=(()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:'application/pdf'})]}))}catch(e){return false}})();
-  const bs='display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;font:700 16px system-ui,sans-serif;padding:14px;border-radius:12px;border:0;margin-top:10px;';
-  o.innerHTML=`<div style="background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto">
-   <div style="font:700 18px system-ui,sans-serif">PDF ready ✔</div>
-   <div style="font:14px/1.5 system-ui,sans-serif;color:#333;margin-top:6px">${info.html}</div>
-   <a id="pdfOpen" href="${url}" target="_blank" rel="noopener" style="${bs}background:#ed8b2f;color:#1b1b1b">📄 Open PDF</a>
-   <a id="pdfDl" href="${url}" download="${name}" style="${bs}background:#17212b;color:#fff">⬇ Download</a>
-   ${canShare?`<button id="pdfSh" type="button" style="${bs}background:#e9edf0;color:#17212b">📤 Share / Save to…</button>`:''}
-   <button id="pdfX" type="button" style="${bs}background:none;color:#555">Close</button></div>`;
-  document.body.appendChild(o);
-  const close=()=>{o.remove();setTimeout(()=>URL.revokeObjectURL(url),120000)};
-  o.querySelector('#pdfX').onclick=close;
-  const sh=o.querySelector('#pdfSh');
-  if(sh)sh.onclick=async()=>{try{await navigator.share({files:[new File([blob],name,{type:'application/pdf'})],title:name})}catch(e){}};
- }
- // sections: read from the #allPrint container that the buttons fill
- async function fromAllPrint(name,infoHtml){
-  const secs=[...document.querySelectorAll('#allPrint .allp-s')].map(s=>({
-   month:(s.querySelector('.pm0 span:nth-child(1) b')||{}).textContent||'',
-   forklift:(s.querySelector('.pm0 span:nth-child(2) b')||{}).textContent||'',
-   table:s.querySelector('table')}));
-  if(!secs.length)throw new Error('nothing to export');
-  await deliver(pdf(build(secs)),name,{html:(infoHtml||'')+'<br>Pages: <b>'+secs.length+'</b> (one per forklift)'})}
- return {fromAllPrint}
-})();
-async function exportAllPdf(m,info){
- try{await PDFX.fromAllPrint('gas-forklifts-'+m+'.pdf',info)}
- catch(e){console.error(e);document.body.classList.add('pall');try{window.print()}catch(x){alert('PDF could not be created: '+e.message)}}
-}
 // All forklifts with saved data for the month -> one PDF, one page each
 $('eAll').onclick=()=>{
  eSave();const m=$('month').value;if(!m){alert('Select a month.');return}
- const head=$('rows').parentNode.querySelector('thead').outerHTML;const inc=[],skip=[];
- const secs=cfg.fl.map(f=>{const d=E.d[f+'|'+m];if(!d||!d.startDate||d.startMeter===''||d.endMeter===''){skip.push(f+' (no saved readings)');return ''}
-  let R=null;try{R=genData(m,f,d.startDate,d.startMeter,d.endMeter,d.outs||[],true)}catch(e){}
-  if(!R){skip.push(f+' (readings could not be calculated)');return ''}
-  inc.push(f);
+ const head=$('rows').parentNode.querySelector('thead').outerHTML;
+ const saved=Object.keys(E.d).filter(k=>k.endsWith('|'+m)).map(k=>k.slice(0,-(m.length+1))),order=[...cfg.fl,...saved.filter(f=>!cfg.fl.includes(f))];
+ const secs=order.map(f=>{const d=E.d[f+'|'+m];if(!d||!d.startDate||d.startMeter===''||d.endMeter==='')return '';
+  const R=genData(m,f,d.startDate,d.startMeter,d.endMeter,d.outs||[],true);if(!R)return '';
   return `<section class="allp-s"><div class="ph0">FORKLIFT GAS CONSUMPTION</div><div class="pm0"><span>Month: <b>${m}</b></span><span>Forklift No: <b>${f}${coOf(f)}</b></span></div><table>${head}<tbody>${R.rows.join('')}</tbody><tfoot><tr class="sum"><td colspan="2">TOTAL HOURS RUN</td><td colspan="2">${fmt(R.total)} h</td><td colspan="2">GAS CYLINDERS USED</td><td colspan="2">${R.count}</td></tr></tfoot></table></section>`}).filter(Boolean);
- if(!secs.length){alert('No saved forklift data for '+m+'. Enter the readings for each forklift first.'+(skip.length?'\n\n'+skip.join('\n'):''));return}
- $('allPrint').innerHTML=secs.join('');
- exportAllPdf(m,'Included: <b>'+inc.join(', ')+'</b>'+(skip.length?'<br><span style="color:#b4620c">Not included: '+skip.join(', ')+'</span>':''));
+ if(!secs.length){alert('No saved forklift data for this month. Select a forklift (add it in Settings or Real Entry), enter its readings, then try again.');return}
+ openPv(secs.join(''));
 };
 $('sFl').value=slines();$('sWin').value=cfg.win;lists();
 $('rMonth').value=keyOf(new Date()).slice(0,7);$('rFl').value=LS('fge_lastf')||'';fillNow();renderReal();
-$('forklift').value=E.cur.forklift||'';eLoad();show('vReal');
 
 
 $('rNew').onclick=()=>$('nfBox').classList.toggle('hidden');
@@ -590,56 +526,16 @@ $('nfAdd').onclick=()=>{const no=$('nfNo').value.trim(),co=$('nfCo').value.trim(
 $('rAll').onclick=()=>{
  const m=$('rMonth').value,fs=cfg.fl.filter(f=>recs.some(r=>r.f===f&&r.date.slice(0,7)===m));
  if(!fs.length){alert('No records in this month.');return}
- $('allPrint').innerHTML=fs.map(f=>`<section class="allp-s"><div class="ph0">FORKLIFT GAS CONSUMPTION</div><div class="pm0"><span>Month: <b>${m}</b></span><span>Forklift No: <b>${f}${coOf(f)}</b></span></div><table>${realTable(f,m)}</table></section>`).join('');
- exportAllPdf(m,'Included: <b>'+fs.join(', ')+'</b>');
+ openPv(fs.map(f=>`<section class="allp-s"><div class="ph0">FORKLIFT GAS CONSUMPTION</div><div class="pm0"><span>Month: <b>${m}</b></span><span>Forklift No: <b>${f}${coOf(f)}</b></span></div><table>${realTable(f,m)}</table></section>`).join(''));
 };
-window.addEventListener('afterprint',()=>document.body.classList.remove('pall'));
+function openPv(h){$('allPrint').innerHTML=h;document.body.classList.add('pall');scrollTo(0,0)}
+$('pvBack').onclick=()=>document.body.classList.remove('pall');$('pvPrint').onclick=()=>window.print();
 
 $('rCsv').onclick=()=>{const m=$('rMonth').value,q=v=>'"'+String(v).replace(/"/g,'""')+'"',rows=[['Forklift','Rented from','Date','Time','Hour meter','Hours since previous change']];
  cfg.fl.forEach(f=>{let p=null;forkRecs(f).forEach(r=>{if(r.date.slice(0,7)===m)rows.push([f,cfg.co[f]||'',r.date,r.time,r.meter,p!==null?fmt(r.meter-p):'']);p=r.meter})});
  if(rows.length<2){alert('No records this month.');return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='gas-records-'+m+'.csv';a.click()};
-const FB = {
-  apiKey: "AIzaSyBzgqcp5zM_Ny95DGqlMwUikiG49zQ_LVw",
-  authDomain: "lion-brewery-app.firebaseapp.com",
-  projectId: "lion-brewery-app",
-  storageBucket: "lion-brewery-app.firebasestorage.app",
-  messagingSenderId: "770106674062",
-  appId: "1:770106674062:web:7778041fecde71bbb1f2df"
-};
-const Cloud=(()=>{
- let db=null,ready=false,started=false,reason='';
- const base='https://www.gstatic.com/firebasejs/10.12.2/',L={ok:['\u25CF Synced','#16a34a'],off:['\u25CF Not synced','#6b7280'],err:['\u25CF Sync problem','#dc2626'],busy:['\u25CF Syncing...','#d97706']};
- function st(k,r){reason=r||'';const e=$('cloudStatus');e.textContent=L[k][0];e.style.background=L[k][1];e.dataset.state=k}
- const js=src=>new Promise((res,rej)=>{const t=document.createElement('script');t.src=src;t.onload=res;t.onerror=()=>rej(new Error('Could not load Firebase files (check internet)'));document.head.appendChild(t)});
- const guard=async fn=>{if(!ready)return;try{await fn();st('ok')}catch(e){st('err',e.code||e.message)}};
- const push=r=>guard(()=>db.collection('gas_logs').doc(r.id).set(r));
- const del=id=>guard(()=>db.collection('gas_logs').doc(id).delete());
- const pushCfg=()=>guard(()=>db.collection('gas_config').doc('main').set({json:JSON.stringify({fl:cfg.fl,co:cfg.co}),updatedAt:cfg.ts||0}));
- const pushEst=()=>guard(()=>db.collection('gas_config').doc('est').set({json:JSON.stringify(E.d),updatedAt:E.ts||0}));
- function onLogs(snap,first){let ch=false;
-  snap.docChanges().forEach(c=>{const id=c.doc.id,i=recs.findIndex(x=>x.id===id);
-   if(c.type==='removed'){if(i>=0){recs.splice(i,1);ch=true}return}
-   const r=c.doc.data();if(i<0){recs.push(r);ch=true}else if((r.updatedAt||0)>(recs[i].updatedAt||0)){recs[i]=r;ch=true}});
-  if(first){const m=new Map(snap.docs.map(d=>[d.id,d.data()]));recs.forEach(l=>{const r=m.get(l.id);if(!r||(l.updatedAt||0)>(r.updatedAt||0))push(l)})}
-  if(ch){LS('fge_rec',recs);renderReal()}st('ok')}
- function onCfg(doc){if(!doc.exists){if(cfg.fl.length)pushCfg();return}
-  const d=doc.data(),t=d.updatedAt||0;
-  if(t>(cfg.ts||0)){const j=JSON.parse(d.json);cfg.fl=j.fl||[];cfg.co=j.co||{};cfg.ts=t;LS('fge_cfg',cfg);lists();$('sFl').value=slines();renderReal()}else if(t<(cfg.ts||0))pushCfg()}
- function onEst(doc){if(!doc.exists){if(Object.keys(E.d).length)pushEst();return}
-  const d=doc.data(),t=d.updatedAt||0;
-  if(t>(E.ts||0)){E.d=JSON.parse(d.json);E.ts=t;LS('fge_est2',E);eLoad()}else if(t<(E.ts||0))pushEst()}
- async function start(){if(started)return;started=true;
-  if(!navigator.onLine){started=false;st('off','No internet');window.addEventListener('online',start,{once:true});return}
-  st('busy');
-  try{if(!window.firebase){for(const f of ['app','auth','firestore'])await js(base+'firebase-'+f+'-compat.js')}
-   if(!firebase.apps.length)firebase.initializeApp(FB);await firebase.auth().signInAnonymously();
-   db=firebase.firestore();ready=true;let first=true;const er=e=>st('err',e.code||e.message);
-   db.collection('gas_config').doc('main').onSnapshot(onCfg,er);db.collection('gas_config').doc('est').onSnapshot(onEst,er);
-   db.collection('gas_logs').onSnapshot(s=>{const f=first;first=false;onLogs(s,f)},er);
-  }catch(e){started=false;ready=false;st('err',e.code||e.message)}}
- return {start,push,del,pushCfg,pushEst,info:()=>{const k=$('cloudStatus').dataset.state;alert(k==='ok'?'Synced. Data is shared with every phone that uses this app.':(reason||'Working offline. Data is kept on this phone and will sync later.'))}};
-})();
+$('forklift').value=E.cur.forklift||'';eLoad();show('vReal');   // runs after Cloud exists
 Cloud.start();
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')}catch(e){}
 </script></body></html>
