@@ -45,9 +45,14 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 @media print{.menu{display:none!important}body{padding:0}header{position:static}td.day,th.dayc{position:static}}
 #allPrint{display:none}.ph0{text-align:center;font-size:13px;font-weight:bold;margin:0 0 7px}.pm0{display:flex;justify-content:space-between;font-size:9px;margin-bottom:6px}
 @media print{body.pall #vReal,body.pall #vSet{display:none!important}body.pall #allPrint{display:block}.allp-s{break-after:page}.allp-s:last-child{break-after:auto}}
+*{-webkit-tap-highlight-color:transparent}.btn:focus,.btn:focus-visible{outline:none}.btn:active{transform:scale(.97)}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--orange);box-shadow:0 0 0 3px #ed8b2f33}
+.menu{gap:10px}.menu .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;line-height:1.1;font-weight:700;transition:transform .08s,background .15s}
+.menu .btn i{font-style:normal;font-size:19px}.menu .btn:active{background:#f5b82e;color:#2a1b00}
+.menu .btn.on{background:linear-gradient(180deg,#ffc94d,#f2a516);color:#2a1b00;box-shadow:0 2px 10px #f2a51655}
 </style></head>
 <body>
-<header class="no-print"><div class="brand"><div class="logo">⛽</div><div><b>FORKLIFT GAS CONSUMPTION</b><small>MONTHLY METER ANALYSIS & ESTIMATED REAL RECORDS · ESTIMATOR</small></div></div><div class="menu"><button class="btn" id="goReal">⛽ Real Entry</button><button class="btn" id="goSet">⚙ Settings</button><button class="btn" onclick="window.print()">Print / PDF</button></div></header>
+<header class="no-print"><div class="brand"><div class="logo">⛽</div><div><b>FORKLIFT GAS CONSUMPTION</b><small>MONTHLY METER ANALYSIS & ESTIMATED REAL RECORDS · ESTIMATOR</small></div></div><div class="menu"><button class="btn" id="goReal"><i>⛽</i>Real Entry</button><button class="btn" id="goSet"><i>⚙</i>Settings</button><button class="btn" onclick="window.print()"><i>🖨</i>Print / PDF</button></div></header>
 <datalist id="fl"></datalist>
 <div class="lock" id="lock"><div><b>Settings password</b><input type="password" id="pw" style="width:100%;padding:10px;border:1px solid #cbd4dc;border-radius:8px"><button class="btn primary" id="pwOk">Open</button> <button class="btn" id="pwNo">Cancel</button></div></div>
 <main>
@@ -70,7 +75,7 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 <section class="panel input-panel no-print">
 <h2>Monthly Actual Readings</h2>
 <div class="field"><label>Month</label><input type="month" id="month"></div>
-<div class="field"><label>Forklift Number</label><input id="forklift" placeholder="e.g. FL-01"></div>
+<div class="field"><label>Forklift Number</label><select id="forklift"></select></div>
 <div class="field"><label>Month Starting Date</label><input type="date" id="startDate"></div>
 <div class="field"><label>Daily Shift Start Pattern</label><input type="text" id="shiftStart" value="06:00 / 07:00 / 09:00 (whole hours)" readonly></div>
 <div class="row">
@@ -95,7 +100,8 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 </div>
 
 <div style="margin-top:16px"><button class="btn primary" id="generate">Generate Estimated Form</button>
-<button class="btn" id="clear">Clear</button></div>
+<button class="btn" id="clear">Clear</button>
+<button class="btn dark" id="eAll" type="button" style="width:100%;margin-top:10px">🖨 All forklifts → one PDF (one page each)</button></div>
 <div class="note"><b>Estimation assumptions:</b> The meter hours of each stretch (month start → taken out, return → month end) are spread evenly over the days that stretch actually ran. One full cylinder runs a variable 9, 10 or 11 operating hours. Each day has one whole-hour start time (06:00, 07:00 or 09:00), so a cylinder always starts at exactly the date, time and meter where the previous one ended.</div>
 <div class="note"><b>Important:</b> Actual cylinder replacement dates/times cannot be known from meter readings alone. Generated rows are estimates, not actual events.</div>
 </section>
@@ -130,7 +136,7 @@ function dayCount(o){return Math.max(Math.round((new Date(o.to+'T00:00:00')-new 
 
 function renderOutages(){
  $('olist').innerHTML=outages.map((o,i)=>`<div class="oitem"><span><b>${o.type}</b> · ${o.from} (meter ${fmt(o.outMeter)}) → ${o.to} (meter ${fmt(o.retMeter)}) · ${dayCount(o)} days out</span><button class="btn small" type="button" data-i="${i}">Remove</button></div>`).join('');
- $('olist').querySelectorAll('button').forEach(b=>b.onclick=()=>{outages.splice(Number(b.dataset.i),1);renderOutages();if(generated)generate(true)});
+ $('olist').querySelectorAll('button').forEach(b=>b.onclick=()=>{outages.splice(Number(b.dataset.i),1);renderOutages();eSave();if(generated)generate(true)});
 }
 $('addOutage').onclick=()=>{
  const from=$('oFrom').value,to=$('oTo').value,type=$('oType').value;
@@ -142,7 +148,7 @@ $('addOutage').onclick=()=>{
  if(!Number.isFinite(outMeter)||!Number.isFinite(retMeter)||outMeter<0||retMeter<outMeter){alert('Check the meter readings. The reading on return must be equal to or higher than the reading when taken out.');return}
  if(outages.some(o=>from<=o.to&&o.from<=to)){alert('This period overlaps another Repair/Service period.');return}
  outages.push({type,from,to,outMeter,retMeter});outages.sort((a,b)=>a.from<b.from?-1:1);
- ['oFrom','oTo','oOutMeter','oRetMeter'].forEach(id=>$(id).value='');renderOutages();
+ ['oFrom','oTo','oOutMeter','oRetMeter'].forEach(id=>$(id).value='');renderOutages();eSave();
  if(generated)generate(true);
 };
 
@@ -174,9 +180,8 @@ function buildRows(cycles,Y,M,dim,offInfo){
  extra.forEach(c=>rows.push(`<tr><td class="day">${c.s.date.slice(5)}</td>${cells(c)}</tr>`));
   return {rows,extra};
 }
-function generate(silent){
- const month=$('month').value,forklift=$('forklift').value.trim(),startDate=$('startDate').value;
- const a=$('startMeter').value,b=$('endMeter').value;
+function genData(month,forklift,startDate,a,b,outs,silent){
+ const outages=outs;const offInfo=key=>{for(const o of outs){if(key>o.from&&key<o.to)return o}return null};
  if(!month||!forklift||!startDate||a===''||b===''){if(!silent)alert('Please enter month, forklift number, starting date and both hour-meter readings.');return}
  const start=Number(a),end=Number(b);
  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0){alert('Check the hour-meter readings.');return}
@@ -243,20 +248,26 @@ function generate(silent){
  }
  const {rows,extra}=buildRows(cycles,Y,M,dim,offInfo);
  if(extra.length)warnings.push(`${extra.length} cylinder(s) start outside ${month}. They are listed at the bottom with their date.`);
+ return {rows,warnings,total,count:cycles.length,elapsed,month,forklift};
+}
+function generate(silent){
+ const R=genData($('month').value,$('forklift').value.trim(),$('startDate').value,$('startMeter').value,$('endMeter').value,outages,silent);
+ if(!R)return;
+ const {rows,warnings,total,count,elapsed,month,forklift}=R;
  const w=$('warn');
  if(warnings.length){w.style.display='block';w.innerHTML=warnings.map(x=>'⚠ '+x).join('<br>')}else w.style.display='none';
 
  $('hours').textContent=fmt(total)+' h';
- $('cylinders').textContent=cycles.length+(cycles.length===1?' cylinder':' cylinders');
+ $('cylinders').textContent=count+(count===1?' cylinder':' cylinders');
  $('remaining').textContent=fmt(total-elapsed)+' h';
  $('metaMonth').textContent=month;$('metaForklift').textContent=forklift+coOf(forklift);
  $('rows').innerHTML=rows.join('');
- $('foot').innerHTML=`<tr class="sum"><td colspan="2">TOTAL HOURS RUN</td><td colspan="2">${fmt(total)} h</td><td colspan="2">GAS CYLINDERS USED</td><td colspan="2">${cycles.length}</td></tr>`;
- generated=true;
+ $('foot').innerHTML=`<tr class="sum"><td colspan="2">TOTAL HOURS RUN</td><td colspan="2">${fmt(total)} h</td><td colspan="2">GAS CYLINDERS USED</td><td colspan="2">${count}</td></tr>`;
+ generated=true;eSave();
 }
 $('generate').onclick=()=>generate(false);
 $('clear').onclick=()=>{
- ['month','forklift','startDate','startMeter','endMeter','oFrom','oTo','oOutMeter','oRetMeter'].forEach(id=>$(id).value='');
+ ['startDate','startMeter','endMeter','oFrom','oTo','oOutMeter','oRetMeter'].forEach(id=>$(id).value='');delete E.d[ekey()];LS('fge_est2',E);
  outages.length=0;renderOutages();
  $('rows').innerHTML='<tr><td colspan="8">Enter monthly readings and select Generate.</td></tr>';
  $('foot').innerHTML='';
@@ -270,7 +281,7 @@ const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k))
 let recs=LS('fge_rec')||[],cfg=Object.assign({pw:'1234',fl:[],co:{}},LS('fge_cfg')||{}),unlocked=false,lockThen=null;
 const cmp=(a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1;
 const forkRecs=f=>recs.filter(r=>r.f===f).sort(cmp);
-function show(v){['vReal','vSet'].forEach(id=>$(id).classList.toggle('hidden',id!==v))}
+function show(v){['vReal','vSet'].forEach(id=>$(id).classList.toggle('hidden',id!==v));$('goReal').classList.toggle('on',v==='vReal');$('goSet').classList.toggle('on',v==='vSet')}
 function ask(then){if(unlocked){then();return}lockThen=then;$('lock').style.display='flex';$('pw').value='';$('pw').focus()}
 $('pwOk').onclick=()=>{if($('pw').value===cfg.pw){unlocked=true;$('lock').style.display='none';lockThen&&lockThen()}else alert('Wrong password')};
 $('pwNo').onclick=()=>{$('lock').style.display='none'};
@@ -279,7 +290,7 @@ $('goSet').onclick=()=>ask(()=>show('vSet'));
 const coOf=f=>cfg.co&&cfg.co[f]?' · '+cfg.co[f]:'';
 const slines=()=>cfg.fl.map(x=>x+(cfg.co[x]?' | '+cfg.co[x]:'')).join('\n');
 function lists(){const v=$('rFl').value;$('fl').innerHTML=cfg.fl.map(x=>`<option value="${x}">`).join('');
- $('rFl').innerHTML='<option value="">— Select forklift —</option>'+cfg.fl.map(x=>`<option value="${x}">${x}${coOf(x)}</option>`).join('');$('rFl').value=v}
+ $('rFl').innerHTML='<option value="">— Select forklift —</option>'+cfg.fl.map(x=>`<option value="${x}">${x}${coOf(x)}</option>`).join('');$('rFl').value=v;const v2=$('forklift').value;$('forklift').innerHTML=$('rFl').innerHTML;$('forklift').value=v2}
 $('forklift').setAttribute('list','fl');
 const fillNow=()=>{const d=new Date();$('rDate').value=keyOf(d);$('rTime').value=pad(d.getHours())+':'+pad(d.getMinutes())};
 function realTable(f,m){
@@ -323,11 +334,36 @@ function autoFill(id){
  if(pre&&(mv||!$('startMeter').value))$('startMeter').value=pre.meter;
  if(inM&&(mv||!$('endMeter').value))$('endMeter').value=inM.meter;
 }
-const sv=LS('fge_est')||{};EF.forEach(id=>{if(sv[id])$(id).value=sv[id]});
-EF.forEach(id=>$(id).addEventListener('change',()=>{autoFill(id);LS('fge_est',Object.fromEntries(EF.map(k=>[k,$(k).value])))}));
-$('clear').addEventListener('click',()=>LS('fge_est',{}));
+const E=LS('fge_est2')||{cur:{},d:{}};
+const ekey=()=>$('forklift').value+'|'+$('month').value;
+function eSave(){if(!$('forklift').value||!$('month').value)return;
+ E.d[ekey()]={startDate:$('startDate').value,startMeter:$('startMeter').value,endMeter:$('endMeter').value,outs:outages.slice()};
+ E.cur={month:$('month').value,forklift:$('forklift').value};LS('fge_est2',E)}
+function eLoad(){
+ const d=E.d[ekey()]||{};outages.length=0;(d.outs||[]).forEach(o=>outages.push(o));
+ $('startDate').value=d.startDate||'';$('startMeter').value=d.startMeter||'';$('endMeter').value=d.endMeter||'';
+ renderOutages();autoFill('x');
+ $('rows').innerHTML='<tr><td colspan="8">Enter monthly readings and select Generate.</td></tr>';$('foot').innerHTML='';
+ ['hours','cylinders','remaining'].forEach(id=>$(id).textContent='—');$('warn').style.display='none';generated=false;
+ const f=$('forklift').value;$('metaMonth').textContent=$('month').value||'—';$('metaForklift').textContent=f?f+coOf(f):'—';
+ if($('startDate').value&&$('startMeter').value!==''&&$('endMeter').value!=='')generate(true);
+}
+if(E.cur.month)$('month').value=E.cur.month;
+['month','forklift'].forEach(id=>$(id).addEventListener('change',eLoad));
+['startDate','startMeter','endMeter'].forEach(id=>$(id).addEventListener('change',eSave));
+// All forklifts with saved data for the month -> one PDF, one page each
+$('eAll').onclick=()=>{
+ eSave();const m=$('month').value;if(!m){alert('Select a month.');return}
+ const head=$('rows').parentNode.querySelector('thead').outerHTML;
+ const secs=cfg.fl.map(f=>{const d=E.d[f+'|'+m];if(!d||!d.startDate||d.startMeter===''||d.endMeter==='')return '';
+  const R=genData(m,f,d.startDate,d.startMeter,d.endMeter,d.outs||[],true);if(!R)return '';
+  return `<section class="allp-s"><div class="ph0">FORKLIFT GAS CONSUMPTION</div><div class="pm0"><span>Month: <b>${m}</b></span><span>Forklift No: <b>${f}${coOf(f)}</b></span></div><table>${head}<tbody>${R.rows.join('')}</tbody><tfoot><tr class="sum"><td colspan="2">TOTAL HOURS RUN</td><td colspan="2">${fmt(R.total)} h</td><td colspan="2">GAS CYLINDERS USED</td><td colspan="2">${R.count}</td></tr></tfoot></table></section>`}).filter(Boolean);
+ if(!secs.length){alert('No saved forklift data for this month. Enter the readings for each forklift first.');return}
+ $('allPrint').innerHTML=secs.join('');document.body.classList.add('pall');window.print();
+};
 $('sFl').value=slines();lists();
 $('rMonth').value=keyOf(new Date()).slice(0,7);$('rFl').value=LS('fge_lastf')||'';fillNow();renderReal();
+$('forklift').value=E.cur.forklift||'';eLoad();show('vReal');
 
 
 $('rNew').onclick=()=>$('nfBox').classList.toggle('hidden');
