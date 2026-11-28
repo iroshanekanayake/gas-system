@@ -50,11 +50,22 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 .menu{gap:10px}.menu .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;line-height:1.1;font-weight:700;transition:transform .08s,background .15s}
 .menu .btn i{font-style:normal;font-size:19px}.menu .btn:active{background:#f5b82e;color:#2a1b00}
 .menu .btn.on{background:linear-gradient(180deg,#ffc94d,#f2a516);color:#2a1b00;box-shadow:0 2px 10px #f2a51655}
+#cloudStatus{font-size:11px;font-weight:700;color:#fff;padding:5px 10px;border-radius:99px;background:#6b7280;cursor:pointer;white-space:nowrap}
+#modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:20;padding:16px}#modal.show{display:flex}
+#modalBox{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:340px}#modalBox h3{margin:0 0 8px}
+#modalBox label.f{display:block;font-weight:700;font-size:12px;margin:10px 0 4px}
+#modalBox input,#modalBox select,#modalBox textarea{width:100%;padding:12px;border:1px solid #cbd4dc;border-radius:10px;font-size:18px}
+#modalBox .mute{color:#687887;font-size:12px}#modalBox .err{color:#c0392b;font-size:12px;min-height:16px;margin-top:6px}
+#modalBox .btnrow{display:flex;gap:8px;margin-top:10px}#modalBox button{flex:1;padding:13px;border:0;border-radius:10px;font-weight:700;background:#e8edf1;color:#263746;font-size:15px;min-height:46px}
+#modalBox button.primary{background:linear-gradient(180deg,#ffc94d,#f2a516);color:#2a1b00}#modalBox .linkbtn{background:none;color:#1d5c99;margin-top:8px;width:100%}
+#modalBox .recovery{font:700 22px ui-monospace,monospace;letter-spacing:2px;text-align:center;padding:14px;border:2px dashed var(--orange);border-radius:10px;margin:12px 0;color:#b4620c}
+.ver{text-align:center;color:#8794a0;font-size:11px;padding:8px}
+@media print{#cloudStatus,.ver{display:none!important}}
 </style></head>
 <body>
-<header class="no-print"><div class="brand"><div class="logo">⛽</div><div><b>FORKLIFT GAS CONSUMPTION</b><small>MONTHLY METER ANALYSIS & ESTIMATED REAL RECORDS · ESTIMATOR</small></div></div><div class="menu"><button class="btn" id="goReal"><i>⛽</i>Real Entry</button><button class="btn" id="goSet"><i>⚙</i>Settings</button><button class="btn" onclick="window.print()"><i>🖨</i>Print / PDF</button></div></header>
+<header class="no-print"><div class="brand"><div class="logo">⛽</div><div><b>FORKLIFT GAS CONSUMPTION</b><small>MONTHLY METER ANALYSIS & ESTIMATED REAL RECORDS · ESTIMATOR</small></div></div><span id="cloudStatus" onclick="Cloud.info()">● Not synced</span><div class="menu"><button class="btn" id="goReal"><i>⛽</i>Real Entry</button><button class="btn" id="goSet"><i>⚙</i>Settings</button><button class="btn" onclick="window.print()"><i>🖨</i>Print / PDF</button></div></header>
 <datalist id="fl"></datalist>
-<div class="lock" id="lock"><div><b>Settings password</b><input type="password" id="pw" style="width:100%;padding:10px;border:1px solid #cbd4dc;border-radius:8px"><button class="btn primary" id="pwOk">Open</button> <button class="btn" id="pwNo">Cancel</button></div></div>
+<div id="modal"><div id="modalBox"></div></div>
 <main>
 <div id="vReal"><div class="layout">
 <section class="panel input-panel no-print"><h2>⛽ Cylinder Change Entry</h2>
@@ -67,9 +78,10 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 <section class="panel"><div class="ph">FORKLIFT GAS CONSUMPTION</div><div class="pm"><span>Month: <b id="rM1"></b></span><span>Forklift No: <b id="rM2"></b></span></div>
 <div class="toolbar no-print"><b>Real Records</b><input type="month" id="rMonth" style="padding:8px;border:1px solid #cbd4dc;border-radius:8px"></div>
 <button class="btn dark no-print" id="rAll" type="button" style="width:100%;margin-top:10px">🖨 All forklifts → one PDF (one page each)</button>
+<button class="btn no-print" id="rCsv" type="button" style="width:100%;margin-top:8px">⬇ Export CSV (this month, all forklifts)</button>
 <div class="tablewrap"><table id="rTbl"></table></div></section></div></div>
-<div id="vSet" class="hidden"><section class="panel no-print"><h2>⚙ Settings</h2><div class="row" style="grid-template-columns:1fr"><div class="field"><label>New password</label><input type="password" id="sPw" placeholder="leave blank to keep"></div><div class="field"><label>Forklifts — one per line: number | rented-from company</label><textarea id="sFl" rows="6" placeholder="FL-01 | ABC Rentals&#10;FL-02" style="width:100%;padding:10px;border:1px solid #cbd4dc;border-radius:8px;font:inherit"></textarea></div></div>
-<button class="btn dark" id="sSave">Save settings</button><div class="muted" style="margin-top:8px">Default password: 1234. Records and settings are stored in this browser only. The estimator is below.</div></section>
+<div id="vSet" class="hidden"><section class="panel no-print"><h2>⚙ Settings</h2><div class="row" style="grid-template-columns:1fr"><div class="field"><label>Hours a record can be deleted without the PIN</label><input type="number" id="sWin" min="0"></div><div class="field"><label>Forklifts — one per line: number | rented-from company</label><textarea id="sFl" rows="6" placeholder="FL-01 | ABC Rentals&#10;FL-02" style="width:100%;padding:10px;border:1px solid #cbd4dc;border-radius:8px;font:inherit"></textarea></div></div>
+<button class="btn dark" id="sSave">Save settings</button><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="pinChange" type="button">Change PIN</button><button class="btn" id="pinLock" type="button">Lock now</button></div><div class="muted" id="pinState" style="margin-top:8px"></div><div class="muted">Records, forklift list and estimator data are shared through cloud sync (see the pill at the top).</div></section>
 <div class="intro no-print"><h1>Monthly Gas Consumption Estimator</h1><p>Enter actual monthly hour-meter readings. Estimated cylinder change dates and times are generated separately.</p></div>
 <div class="layout">
 <section class="panel input-panel no-print">
@@ -118,7 +130,7 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 <div class="tablewrap"><table><thead><tr><th class="dayc">Day</th><th>Start Date</th><th>Gas Starting Time</th><th>Starting Hour Meter</th><th>End Date</th><th>Ending Time</th><th>End Hour Meter</th><th>Hours per Gas</th></tr></thead><tbody id="rows"><tr><td colspan="8">Enter monthly readings and select Generate.</td></tr></tbody><tfoot id="foot"></tfoot></table></div>
 </section>
 </div>
-</div></main>
+<div class="ver no-print">Gas System · v12</div></div></main>
 <div id="allPrint"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -267,7 +279,7 @@ function generate(silent){
 }
 $('generate').onclick=()=>generate(false);
 $('clear').onclick=()=>{
- ['startDate','startMeter','endMeter','oFrom','oTo','oOutMeter','oRetMeter'].forEach(id=>$(id).value='');delete E.d[ekey()];LS('fge_est2',E);
+ ['startDate','startMeter','endMeter','oFrom','oTo','oOutMeter','oRetMeter'].forEach(id=>$(id).value='');delete E.d[ekey()];E.ts=Date.now();LS('fge_est2',E);Cloud.pushEst();
  outages.length=0;renderOutages();
  $('rows').innerHTML='<tr><td colspan="8">Enter monthly readings and select Generate.</td></tr>';
  $('foot').innerHTML='';
@@ -278,15 +290,106 @@ const now=new Date();$('month').value=now.getFullYear()+'-'+pad(now.getMonth()+1
 
 // ===== V10: Real entry, menu, settings, password, auto-fill =====
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
-let recs=LS('fge_rec')||[],cfg=Object.assign({pw:'1234',fl:[],co:{}},LS('fge_cfg')||{}),unlocked=false,lockThen=null;
+let recs=LS('fge_rec')||[],cfg=Object.assign({fl:[],co:{},win:24},LS('fge_cfg')||{});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);let touched=false;
+recs.forEach(r=>{if(!r.id){r.id=uid();r.createdAt=r.createdAt||Date.now();r.updatedAt=r.createdAt}});LS('fge_rec',recs);
+const saveCfg=()=>{cfg.ts=Date.now();LS('fge_cfg',cfg);Cloud.pushCfg()};
 const cmp=(a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1;
 const forkRecs=f=>recs.filter(r=>r.f===f).sort(cmp);
 function show(v){['vReal','vSet'].forEach(id=>$(id).classList.toggle('hidden',id!==v));$('goReal').classList.toggle('on',v==='vReal');$('goSet').classList.toggle('on',v==='vSet')}
-function ask(then){if(unlocked){then();return}lockThen=then;$('lock').style.display='flex';$('pw').value='';$('pw').focus()}
-$('pwOk').onclick=()=>{if($('pw').value===cfg.pw){unlocked=true;$('lock').style.display='none';lockThen&&lockThen()}else alert('Wrong password')};
-$('pwNo').onclick=()=>{$('lock').style.display='none'};
-$('goReal').onclick=()=>{unlocked=false;show('vReal');fillNow();renderReal()};
-$('goSet').onclick=()=>ask(()=>show('vSet'));
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const Pin = (() => {
+  const KEY = 'gas_pin_v1', SESSION_MS = 5 * 60 * 1000, MAX_FAILS = 5, LOCK_MS = 60 * 1000;
+  let unlockedUntil = 0, mem = null;
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || mem; } catch (e) { return mem; } };
+  const save = d => { mem = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} };
+  const rand = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
+  async function hash(text, salt) {
+    const data = new TextEncoder().encode(salt + ':' + text);
+    if (globalThis.crypto && crypto.subtle) return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), b => b.toString(16).padStart(2, '0')).join('');
+    let h = 5381; for (const b of data) h = ((h << 5) + h + b) >>> 0; return 'x' + h.toString(16);      // fallback if the browser has no crypto.subtle
+  }
+  const validPin = p => /^\d{4}$/.test(p || '');
+  const code = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(8)), b => a[b % a.length]).join('').replace(/(.{4})/, '$1-'); };
+  function throttle(d) { return d.lockUntil && Date.now() < d.lockUntil ? Math.ceil((d.lockUntil - Date.now()) / 1000) : 0; }
+  async function check(d, field, secret, salt) {
+    const wait = throttle(d); if (wait) return { ok: false, error: `Too many wrong tries. Wait ${wait} s.` };
+    if (await hash(secret, salt) === field) { d.fails = 0; d.lockUntil = 0; save(d); return { ok: true }; }
+    d.fails = (d.fails || 0) + 1;
+    if (d.fails >= MAX_FAILS) { d.fails = 0; d.lockUntil = Date.now() + LOCK_MS; save(d); return { ok: false, error: 'Too many wrong tries. Locked for 1 minute.' }; }
+    save(d); return { ok: false, error: `Wrong. ${MAX_FAILS - d.fails} tries left.` };
+  }
+  async function install(d, pin) { const rc = code(); d.salt = rand(8); d.hash = await hash(pin, d.salt); d.recSalt = rand(8); d.recHash = await hash(rc.replace('-', ''), d.recSalt); save(d); unlockedUntil = Date.now() + SESSION_MS; return rc; }
+  return {
+    isSet: () => !!(load() && load().hash),
+    isUnlocked: () => Date.now() < unlockedUntil,
+    minutesLeft: () => Math.max(0, Math.ceil((unlockedUntil - Date.now()) / 60000)),
+    lock: () => { unlockedUntil = 0; },
+    validPin,
+    async setup(pin) { if (!validPin(pin)) return { ok: false, error: 'The PIN must be 4 digits.' }; return { ok: true, recovery: await install({}, pin) }; },
+    async verify(pin) { const d = load(); const r = await check(d, d.hash, pin || '', d.salt); if (r.ok) unlockedUntil = Date.now() + SESSION_MS; return r; },
+    async change(oldPin, newPin) { const d = load(), r = await check(d, d.hash, oldPin || '', d.salt); if (!r.ok) return r; if (!validPin(newPin)) return { ok: false, error: 'The new PIN must be 4 digits.' }; return { ok: true, recovery: await install(d, newPin) }; },
+    async recover(rc, newPin) { const d = load(), r = await check(d, d.recHash, (rc || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), d.recSalt); if (!r.ok) return r; if (!validPin(newPin)) return { ok: false, error: 'The new PIN must be 4 digits.' }; return { ok: true, recovery: await install(d, newPin) }; }
+  };
+})();
+
+/* ---- generic dialog ---- */
+function ask(title, fields, o = {}) {
+  return new Promise(resolve => {
+    const f = fields.map(x => x.type === 'select'
+      ? `<label class="f" for="m_${x.id}">${esc(x.label)}</label><select id="m_${x.id}">${x.options.map(v => `<option>${esc(v)}</option>`).join('')}</select>`
+      : x.type === 'area' ? `<label class="f" for="m_${x.id}">${esc(x.label)}</label><textarea id="m_${x.id}" rows="2" placeholder="${esc(x.ph || '')}"></textarea>`
+      : `<label class="f" for="m_${x.id}">${esc(x.label)}</label><input id="m_${x.id}" ${x.numeric ? 'type="password" inputmode="numeric" maxlength="4" autocomplete="off"' : 'type="text" autocomplete="off"'}>`).join('');
+    $('modalBox').innerHTML = `<h3>${esc(title)}</h3>${o.note ? `<div class="mute">${esc(o.note)}</div>` : ''}${f}<div class="err">${esc(o.error || '')}</div>
+      <div class="btnrow"><button class="ghost" id="m_cancel">Cancel</button><button class="primary" style="margin:0" id="m_ok">${esc(o.ok || 'OK')}</button></div>${o.extra ? `<button class="linkbtn" id="m_extra">${esc(o.extra)}</button>` : ''}`;
+    $('modal').classList.add('show'); const first = $('modalBox').querySelector('input,textarea,select'); if (first) first.focus();
+    const done = v => { $('modal').classList.remove('show'); resolve(v); };
+    $('m_cancel').onclick = () => done(null);
+    $('m_ok').onclick = () => { const v = {}; fields.forEach(x => v[x.id] = $('m_' + x.id).value); done(v); };
+    if (o.extra) $('m_extra').onclick = () => done({ extra: true });
+  });
+}
+function recoveryBox(rc) { return new Promise(res => { $('modalBox').innerHTML = `<h3>Recovery code</h3><div class="mute">Write this down and keep it with the Safety Officer. It is shown only once and is the only way to reset a forgotten PIN.</div><div class="recovery">${esc(rc)}</div><button class="primary" style="margin:0" id="m_ok">I wrote it down</button>`; $('modal').classList.add('show'); $('m_ok').onclick = () => { $('modal').classList.remove('show'); res(); }; }); }
+
+async function newPinFlow(title, validate) {          // asks for a new PIN twice, runs validate(newPin) -> result
+  let error = '';
+  while (true) {
+    const v = await ask(title, [{ id: 'a', label: 'New 4-digit PIN', numeric: true }, { id: 'b', label: 'Repeat the PIN', numeric: true }], { error, ok: 'Save PIN' });
+    if (!v) return false;
+    if (!Pin.validPin(v.a)) { error = 'The PIN must be 4 digits.'; continue; }
+    if (v.a !== v.b) { error = 'The two PINs do not match.'; continue; }
+    const r = await validate(v.a); if (!r.ok) { error = r.error; continue; }
+    await recoveryBox(r.recovery); return true;
+  }
+}
+async function requireSupervisor() {
+  if (Pin.isUnlocked()) return true;
+  if (!Pin.isSet()) return newPinFlow('Create supervisor PIN', p => Pin.setup(p));
+  let error = '';
+  while (true) {
+    const v = await ask('Supervisor PIN', [{ id: 'pin', label: 'Enter your 4-digit PIN', numeric: true }], { error, extra: 'Forgot PIN?' });
+    if (!v) return false;
+    if (v.extra) {
+      let e2 = '';
+      while (true) {
+        const rv = await ask('Reset PIN', [{ id: 'rc', label: 'Recovery code' }], { error: e2, note: 'Enter the code you wrote down when the PIN was created.', ok: 'Continue' });
+        if (!rv) break;
+        const r = await Pin.recover(rv.rc, null);                    // first check the code only
+        if (r.ok === false && !/4 digits/.test(r.error)) { e2 = r.error; continue; }
+        const done = await newPinFlow('Choose a new PIN', p => Pin.recover(rv.rc, p));
+        if (done) return true; break;
+      }
+      continue;
+    }
+    const r = await Pin.verify(v.pin); if (r.ok) return true; error = r.error;
+  }
+}
+
+$('goReal').onclick=()=>{Pin.lock();show('vReal');fillNow();renderReal()};
+const renderPin=()=>{$('pinState').textContent=Pin.isSet()?(Pin.isUnlocked()?'PIN set · unlocked ('+Pin.minutesLeft()+' min left)':'PIN set · locked'):'PIN not set yet. You will create it the first time it is needed.'};
+$('goSet').onclick=async()=>{if(await requireSupervisor()){show('vSet');renderPin()}};
+$('pinChange').onclick=async()=>{if(!(await requireSupervisor()))return;await newPinFlow('Change supervisor PIN',p=>Pin.setup(p));renderPin()};
+$('pinLock').onclick=()=>{Pin.lock();renderPin()};
 const coOf=f=>cfg.co&&cfg.co[f]?' · '+cfg.co[f]:'';
 const slines=()=>cfg.fl.map(x=>x+(cfg.co[x]?' | '+cfg.co[x]:'')).join('\n');
 function lists(){const v=$('rFl').value;$('fl').innerHTML=cfg.fl.map(x=>`<option value="${x}">`).join('');
@@ -306,7 +409,9 @@ function renderReal(){
  const f=$('rFl').value.trim(),m=$('rMonth').value,list=forkRecs(f),L=list[list.length-1];
  $('rLast').textContent=!f?'Select a forklift number.':L?`Last change: ${L.date} ${L.time} · meter ${fmt(L.meter)}`:'No records yet for this forklift.';
  $('rList').innerHTML=list.slice(-6).reverse().map(r=>`<div class="oitem"><span>${r.date} ${r.time} · ${fmt(r.meter)}</span><button class="btn small" data-i="${recs.indexOf(r)}">Delete</button></div>`).join('');
- $('rList').querySelectorAll('button').forEach(b=>b.onclick=()=>ask(()=>{if(confirm('Delete this record?')){recs.splice(Number(b.dataset.i),1);LS('fge_rec',recs);renderReal()}}));
+ $('rList').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const r=recs[Number(b.dataset.i)];if(!r)return;
+  if(Date.now()-(r.createdAt||0)>cfg.win*3600000&&!(await requireSupervisor()))return;
+  if(confirm('Delete this record?')){recs.splice(recs.indexOf(r),1);LS('fge_rec',recs);Cloud.del(r.id);renderReal()}});
  $('rTbl').innerHTML=realTable(f,m);
  $('rM1').textContent=m;$('rM2').textContent=f?f+coOf(f):'—';
 }
@@ -316,14 +421,18 @@ $('rSave').onclick=()=>{
  const key=date+time,prev=forkRecs(f).filter(r=>r.date+r.time<=key).pop(),next=forkRecs(f).find(r=>r.date+r.time>key);
  if(prev&&meter<prev.meter){alert(`Meter is lower than the previous reading (${fmt(prev.meter)}).`);return}
  if(next&&meter>next.meter){alert(`Meter is higher than a later reading (${fmt(next.meter)}).`);return}
- recs.push({f,date,time,meter});LS('fge_rec',recs);
- if(!cfg.fl.includes(f)){cfg.fl.push(f);LS('fge_cfg',cfg);lists()}
+ if(forkRecs(f).some(r=>r.date===date&&r.time===time)){alert('Already recorded for this date and time.');return}
+ const rec={id:uid(),f,date,time,meter,createdAt:Date.now(),updatedAt:Date.now()};recs.push(rec);LS('fge_rec',recs);Cloud.push(rec);touched=false;
+ if(!cfg.fl.includes(f)){cfg.fl.push(f);saveCfg();lists()}
  LS('fge_lastf',f);$('rMonth').value=date.slice(0,7);$('rMeter').value='';fillNow();renderReal();alert('Saved ✔');
 };
+['rDate','rTime'].forEach(id=>$(id).addEventListener('input',()=>touched=true));
+setInterval(()=>{if(!touched&&!$('vReal').classList.contains('hidden'))fillNow()},30000);
 $('rFl').onchange=()=>{LS('fge_lastf',$('rFl').value.trim());renderReal()};$('rMonth').onchange=renderReal;
-$('sSave').onclick=()=>{
- if($('sPw').value.trim())cfg.pw=$('sPw').value.trim();
- cfg.fl=[];cfg.co={};$('sFl').value.split('\n').forEach(l=>{const [n,...c]=l.split('|'),no=n.trim();if(no&&!cfg.fl.includes(no)){cfg.fl.push(no);const co=c.join('|').trim();if(co)cfg.co[no]=co}});LS('fge_cfg',cfg);lists();$('sPw').value='';alert('Settings saved');
+$('sSave').onclick=async()=>{
+ if(!(await requireSupervisor()))return;
+ const w=Number($('sWin').value);cfg.win=Number.isFinite(w)&&w>=0?w:24;
+ cfg.fl=[];cfg.co={};$('sFl').value.split('\n').forEach(l=>{const [n,...c]=l.split('|'),no=n.trim();if(no&&!cfg.fl.includes(no)){cfg.fl.push(no);const co=c.join('|').trim();if(co)cfg.co[no]=co}});saveCfg();lists();alert('Settings saved');
 };
 // Estimator: remember inputs and auto-fill from real records
 const EF=['month','forklift','startDate','startMeter','endMeter'];
@@ -338,7 +447,7 @@ const E=LS('fge_est2')||{cur:{},d:{}};
 const ekey=()=>$('forklift').value+'|'+$('month').value;
 function eSave(){if(!$('forklift').value||!$('month').value)return;
  E.d[ekey()]={startDate:$('startDate').value,startMeter:$('startMeter').value,endMeter:$('endMeter').value,outs:outages.slice()};
- E.cur={month:$('month').value,forklift:$('forklift').value};LS('fge_est2',E)}
+ E.ts=Date.now();E.cur={month:$('month').value,forklift:$('forklift').value};LS('fge_est2',E);Cloud.pushEst()}
 function eLoad(){
  const d=E.d[ekey()]||{};outages.length=0;(d.outs||[]).forEach(o=>outages.push(o));
  $('startDate').value=d.startDate||'';$('startMeter').value=d.startMeter||'';$('endMeter').value=d.endMeter||'';
@@ -361,14 +470,14 @@ $('eAll').onclick=()=>{
  if(!secs.length){alert('No saved forklift data for this month. Enter the readings for each forklift first.');return}
  $('allPrint').innerHTML=secs.join('');document.body.classList.add('pall');window.print();
 };
-$('sFl').value=slines();lists();
+$('sFl').value=slines();$('sWin').value=cfg.win;lists();
 $('rMonth').value=keyOf(new Date()).slice(0,7);$('rFl').value=LS('fge_lastf')||'';fillNow();renderReal();
 $('forklift').value=E.cur.forklift||'';eLoad();show('vReal');
 
 
 $('rNew').onclick=()=>$('nfBox').classList.toggle('hidden');
 $('nfAdd').onclick=()=>{const no=$('nfNo').value.trim(),co=$('nfCo').value.trim();if(!no){alert('Enter the forklift number.');return}
- if(!cfg.fl.includes(no))cfg.fl.push(no);if(co)cfg.co[no]=co;LS('fge_cfg',cfg);lists();$('sFl').value=slines();
+ if(!cfg.fl.includes(no))cfg.fl.push(no);if(co)cfg.co[no]=co;saveCfg();lists();$('sFl').value=slines();
  $('rFl').value=no;LS('fge_lastf',no);$('nfNo').value='';$('nfCo').value='';$('nfBox').classList.add('hidden');renderReal()};
 // One PDF, one page per forklift (forklifts that have records in the selected month)
 $('rAll').onclick=()=>{
@@ -378,5 +487,52 @@ $('rAll').onclick=()=>{
  document.body.classList.add('pall');window.print();
 };
 window.addEventListener('afterprint',()=>document.body.classList.remove('pall'));
+
+$('rCsv').onclick=()=>{const m=$('rMonth').value,q=v=>'"'+String(v).replace(/"/g,'""')+'"',rows=[['Forklift','Rented from','Date','Time','Hour meter','Hours since previous change']];
+ cfg.fl.forEach(f=>{let p=null;forkRecs(f).forEach(r=>{if(r.date.slice(0,7)===m)rows.push([f,cfg.co[f]||'',r.date,r.time,r.meter,p!==null?fmt(r.meter-p):'']);p=r.meter})});
+ if(rows.length<2){alert('No records this month.');return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='gas-records-'+m+'.csv';a.click()};
+const FB = {
+  apiKey: "AIzaSyBzgqcp5zM_Ny95DGqlMwUikiG49zQ_LVw",
+  authDomain: "lion-brewery-app.firebaseapp.com",
+  projectId: "lion-brewery-app",
+  storageBucket: "lion-brewery-app.firebasestorage.app",
+  messagingSenderId: "770106674062",
+  appId: "1:770106674062:web:7778041fecde71bbb1f2df"
+};
+const Cloud=(()=>{
+ let db=null,ready=false,started=false,reason='';
+ const base='https://www.gstatic.com/firebasejs/10.12.2/',L={ok:['\u25CF Synced','#16a34a'],off:['\u25CF Not synced','#6b7280'],err:['\u25CF Sync problem','#dc2626'],busy:['\u25CF Syncing...','#d97706']};
+ function st(k,r){reason=r||'';const e=$('cloudStatus');e.textContent=L[k][0];e.style.background=L[k][1];e.dataset.state=k}
+ const js=src=>new Promise((res,rej)=>{const t=document.createElement('script');t.src=src;t.onload=res;t.onerror=()=>rej(new Error('Could not load Firebase files (check internet)'));document.head.appendChild(t)});
+ const guard=async fn=>{if(!ready)return;try{await fn();st('ok')}catch(e){st('err',e.code||e.message)}};
+ const push=r=>guard(()=>db.collection('gas_logs').doc(r.id).set(r));
+ const del=id=>guard(()=>db.collection('gas_logs').doc(id).delete());
+ const pushCfg=()=>guard(()=>db.collection('gas_config').doc('main').set({json:JSON.stringify({fl:cfg.fl,co:cfg.co}),updatedAt:cfg.ts||0}));
+ const pushEst=()=>guard(()=>db.collection('gas_config').doc('est').set({json:JSON.stringify(E.d),updatedAt:E.ts||0}));
+ function onLogs(snap,first){let ch=false;
+  snap.docChanges().forEach(c=>{const id=c.doc.id,i=recs.findIndex(x=>x.id===id);
+   if(c.type==='removed'){if(i>=0){recs.splice(i,1);ch=true}return}
+   const r=c.doc.data();if(i<0){recs.push(r);ch=true}else if((r.updatedAt||0)>(recs[i].updatedAt||0)){recs[i]=r;ch=true}});
+  if(first){const m=new Map(snap.docs.map(d=>[d.id,d.data()]));recs.forEach(l=>{const r=m.get(l.id);if(!r||(l.updatedAt||0)>(r.updatedAt||0))push(l)})}
+  if(ch){LS('fge_rec',recs);renderReal()}st('ok')}
+ function onCfg(doc){if(!doc.exists){if(cfg.fl.length)pushCfg();return}
+  const d=doc.data(),t=d.updatedAt||0;
+  if(t>(cfg.ts||0)){const j=JSON.parse(d.json);cfg.fl=j.fl||[];cfg.co=j.co||{};cfg.ts=t;LS('fge_cfg',cfg);lists();$('sFl').value=slines();renderReal()}else if(t<(cfg.ts||0))pushCfg()}
+ function onEst(doc){if(!doc.exists){if(Object.keys(E.d).length)pushEst();return}
+  const d=doc.data(),t=d.updatedAt||0;
+  if(t>(E.ts||0)){E.d=JSON.parse(d.json);E.ts=t;LS('fge_est2',E);eLoad()}else if(t<(E.ts||0))pushEst()}
+ async function start(){if(started)return;started=true;
+  if(!navigator.onLine){started=false;st('off','No internet');window.addEventListener('online',start,{once:true});return}
+  st('busy');
+  try{if(!window.firebase){for(const f of ['app','auth','firestore'])await js(base+'firebase-'+f+'-compat.js')}
+   if(!firebase.apps.length)firebase.initializeApp(FB);await firebase.auth().signInAnonymously();
+   db=firebase.firestore();ready=true;let first=true;const er=e=>st('err',e.code||e.message);
+   db.collection('gas_config').doc('main').onSnapshot(onCfg,er);db.collection('gas_config').doc('est').onSnapshot(onEst,er);
+   db.collection('gas_logs').onSnapshot(s=>{const f=first;first=false;onLogs(s,f)},er);
+  }catch(e){started=false;ready=false;st('err',e.code||e.message)}}
+ return {start,push,del,pushCfg,pushEst,info:()=>{const k=$('cloudStatus').dataset.state;alert(k==='ok'?'Synced. Data is shared with every phone that uses this app.':(reason||'Working offline. Data is kept on this phone and will sync later.'))}};
+})();
+Cloud.start();
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')}catch(e){}
 </script></body></html>
