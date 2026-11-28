@@ -130,7 +130,7 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 <div class="tablewrap"><table><thead><tr><th class="dayc">Day</th><th>Start Date</th><th>Gas Starting Time</th><th>Starting Hour Meter</th><th>End Date</th><th>Ending Time</th><th>End Hour Meter</th><th>Hours per Gas</th></tr></thead><tbody id="rows"><tr><td colspan="8">Enter monthly readings and select Generate.</td></tr></tbody><tfoot id="foot"></tfoot></table></div>
 </section>
 </div>
-<div class="ver no-print">Gas System · v13</div></div></main>
+<div class="ver no-print">Gas System · v14</div></div></main>
 <div id="allPrint"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -530,34 +530,52 @@ const PDFX=(()=>{
   out+=`trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
   const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;
   return new Blob([u],{type:'application/pdf'})}
- async function deliver(blob,name){
-  try{const file=new File([blob],name,{type:'application/pdf'});
-   if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();
-  setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},60000)}
+ async function deliver(blob,name,info){
+  const url=URL.createObjectURL(blob);
+  const old=document.getElementById('pdfSheet');if(old)old.remove();
+  const o=document.createElement('div');o.id='pdfSheet';
+  o.style.cssText='position:fixed;inset:0;background:#000b;z-index:50;display:flex;align-items:flex-end;justify-content:center';
+  const canShare=(()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:'application/pdf'})]}))}catch(e){return false}})();
+  const bs='display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;font:700 16px system-ui,sans-serif;padding:14px;border-radius:12px;border:0;margin-top:10px;';
+  o.innerHTML=`<div style="background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto">
+   <div style="font:700 18px system-ui,sans-serif">PDF ready ✔</div>
+   <div style="font:14px/1.5 system-ui,sans-serif;color:#333;margin-top:6px">${info.html}</div>
+   <a id="pdfOpen" href="${url}" target="_blank" rel="noopener" style="${bs}background:#ed8b2f;color:#1b1b1b">📄 Open PDF</a>
+   <a id="pdfDl" href="${url}" download="${name}" style="${bs}background:#17212b;color:#fff">⬇ Download</a>
+   ${canShare?`<button id="pdfSh" type="button" style="${bs}background:#e9edf0;color:#17212b">📤 Share / Save to…</button>`:''}
+   <button id="pdfX" type="button" style="${bs}background:none;color:#555">Close</button></div>`;
+  document.body.appendChild(o);
+  const close=()=>{o.remove();setTimeout(()=>URL.revokeObjectURL(url),120000)};
+  o.querySelector('#pdfX').onclick=close;
+  const sh=o.querySelector('#pdfSh');
+  if(sh)sh.onclick=async()=>{try{await navigator.share({files:[new File([blob],name,{type:'application/pdf'})],title:name})}catch(e){}};
+ }
  // sections: read from the #allPrint container that the buttons fill
- async function fromAllPrint(name){
+ async function fromAllPrint(name,infoHtml){
   const secs=[...document.querySelectorAll('#allPrint .allp-s')].map(s=>({
    month:(s.querySelector('.pm0 span:nth-child(1) b')||{}).textContent||'',
    forklift:(s.querySelector('.pm0 span:nth-child(2) b')||{}).textContent||'',
    table:s.querySelector('table')}));
   if(!secs.length)throw new Error('nothing to export');
-  await deliver(pdf(build(secs)),name)}
+  await deliver(pdf(build(secs)),name,{html:(infoHtml||'')+'<br>Pages: <b>'+secs.length+'</b> (one per forklift)'})}
  return {fromAllPrint}
 })();
-async function exportAllPdf(m){
- try{await PDFX.fromAllPrint('gas-forklifts-'+m+'.pdf')}
+async function exportAllPdf(m,info){
+ try{await PDFX.fromAllPrint('gas-forklifts-'+m+'.pdf',info)}
  catch(e){console.error(e);document.body.classList.add('pall');try{window.print()}catch(x){alert('PDF could not be created: '+e.message)}}
 }
 // All forklifts with saved data for the month -> one PDF, one page each
 $('eAll').onclick=()=>{
  eSave();const m=$('month').value;if(!m){alert('Select a month.');return}
- const head=$('rows').parentNode.querySelector('thead').outerHTML;
- const secs=cfg.fl.map(f=>{const d=E.d[f+'|'+m];if(!d||!d.startDate||d.startMeter===''||d.endMeter==='')return '';
-  const R=genData(m,f,d.startDate,d.startMeter,d.endMeter,d.outs||[],true);if(!R)return '';
+ const head=$('rows').parentNode.querySelector('thead').outerHTML;const inc=[],skip=[];
+ const secs=cfg.fl.map(f=>{const d=E.d[f+'|'+m];if(!d||!d.startDate||d.startMeter===''||d.endMeter===''){skip.push(f+' (no saved readings)');return ''}
+  let R=null;try{R=genData(m,f,d.startDate,d.startMeter,d.endMeter,d.outs||[],true)}catch(e){}
+  if(!R){skip.push(f+' (readings could not be calculated)');return ''}
+  inc.push(f);
   return `<section class="allp-s"><div class="ph0">FORKLIFT GAS CONSUMPTION</div><div class="pm0"><span>Month: <b>${m}</b></span><span>Forklift No: <b>${f}${coOf(f)}</b></span></div><table>${head}<tbody>${R.rows.join('')}</tbody><tfoot><tr class="sum"><td colspan="2">TOTAL HOURS RUN</td><td colspan="2">${fmt(R.total)} h</td><td colspan="2">GAS CYLINDERS USED</td><td colspan="2">${R.count}</td></tr></tfoot></table></section>`}).filter(Boolean);
- if(!secs.length){alert('No saved forklift data for this month. Enter the readings for each forklift first.');return}
- $('allPrint').innerHTML=secs.join('');exportAllPdf(m);
+ if(!secs.length){alert('No saved forklift data for '+m+'. Enter the readings for each forklift first.'+(skip.length?'\n\n'+skip.join('\n'):''));return}
+ $('allPrint').innerHTML=secs.join('');
+ exportAllPdf(m,'Included: <b>'+inc.join(', ')+'</b>'+(skip.length?'<br><span style="color:#b4620c">Not included: '+skip.join(', ')+'</span>':''));
 };
 $('sFl').value=slines();$('sWin').value=cfg.win;lists();
 $('rMonth').value=keyOf(new Date()).slice(0,7);$('rFl').value=LS('fge_lastf')||'';fillNow();renderReal();
@@ -573,7 +591,7 @@ $('rAll').onclick=()=>{
  const m=$('rMonth').value,fs=cfg.fl.filter(f=>recs.some(r=>r.f===f&&r.date.slice(0,7)===m));
  if(!fs.length){alert('No records in this month.');return}
  $('allPrint').innerHTML=fs.map(f=>`<section class="allp-s"><div class="ph0">FORKLIFT GAS CONSUMPTION</div><div class="pm0"><span>Month: <b>${m}</b></span><span>Forklift No: <b>${f}${coOf(f)}</b></span></div><table>${realTable(f,m)}</table></section>`).join('');
- exportAllPdf(m);
+ exportAllPdf(m,'Included: <b>'+fs.join(', ')+'</b>');
 };
 window.addEventListener('afterprint',()=>document.body.classList.remove('pall'));
 
