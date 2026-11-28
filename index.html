@@ -61,6 +61,7 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 #modalBox .recovery{font:700 22px ui-monospace,monospace;letter-spacing:2px;text-align:center;padding:14px;border:2px dashed var(--orange);border-radius:10px;margin:12px 0;color:#b4620c}
 .ver{text-align:center;color:#8794a0;font-size:11px;padding:8px}
 @media print{#cloudStatus,.ver{display:none!important}}
+@media print{table{width:100%}th{height:11mm}td{height:var(--rh,6.9mm)!important;padding:0 2px!important}td,th{border-color:#222!important}tr{break-inside:avoid}tfoot{display:table-row-group}tr.sum td{height:8mm!important}}
 </style></head>
 <body>
 <header class="no-print"><div class="brand"><div class="logo">⛽</div><div><b>FORKLIFT GAS CONSUMPTION</b><small>MONTHLY METER ANALYSIS & ESTIMATED REAL RECORDS · ESTIMATOR</small></div></div><span id="cloudStatus" onclick="Cloud.info()">● Not synced</span><div class="menu"><button class="btn" id="goReal"><i>⛽</i>Real Entry</button><button class="btn" id="goSet"><i>⚙</i>Settings</button><button class="btn" onclick="window.print()"><i>🖨</i>Print / PDF</button></div></header>
@@ -80,7 +81,8 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 <button class="btn dark no-print" id="rAll" type="button" style="width:100%;margin-top:10px">🖨 All forklifts → one PDF (one page each)</button>
 <button class="btn no-print" id="rCsv" type="button" style="width:100%;margin-top:8px">⬇ Export CSV (this month, all forklifts)</button>
 <div class="tablewrap"><table id="rTbl"></table></div></section></div></div>
-<div id="vSet" class="hidden"><section class="panel no-print"><h2>⚙ Settings</h2><div class="row" style="grid-template-columns:1fr"><div class="field"><label>Hours a record can be deleted without the PIN</label><input type="number" id="sWin" min="0"></div><div class="field"><label>Forklifts — one per line: number | rented-from company</label><textarea id="sFl" rows="6" placeholder="FL-01 | ABC Rentals&#10;FL-02" style="width:100%;padding:10px;border:1px solid #cbd4dc;border-radius:8px;font:inherit"></textarea></div></div>
+<div id="vSet" class="hidden"><section class="panel no-print"><h2>⚙ Settings</h2><div class="row" style="grid-template-columns:1fr"><div class="field"><label>Hours one gas cylinder runs (whole hours, comma separated)</label><input id="sDur" placeholder="9,10,11"></div>
+<div class="field"><label>Hours a record can be deleted without the PIN</label><input type="number" id="sWin" min="0"></div><div class="field"><label>Forklifts — one per line: number | rented-from company</label><textarea id="sFl" rows="6" placeholder="FL-01 | ABC Rentals&#10;FL-02" style="width:100%;padding:10px;border:1px solid #cbd4dc;border-radius:8px;font:inherit"></textarea></div></div>
 <button class="btn dark" id="sSave">Save settings</button><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="pinChange" type="button">Change PIN</button><button class="btn" id="pinLock" type="button">Lock now</button></div><div class="muted" id="pinState" style="margin-top:8px"></div><div class="muted">Records, forklift list and estimator data are shared through cloud sync (see the pill at the top).</div></section>
 <div class="intro no-print"><h1>Monthly Gas Consumption Estimator</h1><p>Enter actual monthly hour-meter readings. Estimated cylinder change dates and times are generated separately.</p></div>
 <div class="layout">
@@ -114,7 +116,7 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 <div style="margin-top:16px"><button class="btn primary" id="generate">Generate Estimated Form</button>
 <button class="btn" id="clear">Clear</button>
 <button class="btn dark" id="eAll" type="button" style="width:100%;margin-top:10px">🖨 All forklifts → one PDF (one page each)</button></div>
-<div class="note"><b>Estimation assumptions:</b> The meter hours of each stretch (month start → taken out, return → month end) are spread evenly over the days that stretch actually ran. One full cylinder runs a variable 9, 10 or 11 operating hours. Each day has one whole-hour start time (06:00, 07:00 or 09:00), so a cylinder always starts at exactly the date, time and meter where the previous one ended.</div>
+<div class="note"><b>Estimation assumptions:</b> The meter hours of each stretch (month start → taken out, return → month end) are spread evenly over the days that stretch actually ran. One full cylinder runs a whole number of hours (9, 10 or 11 - change in Settings), varied from cylinder to cylinder. Each day has one whole-hour start time (06:00, 07:00 or 09:00), so a cylinder always starts at exactly the date, time and meter where the previous one ended.</div>
 <div class="note"><b>Important:</b> Actual cylinder replacement dates/times cannot be known from meter readings alone. Generated rows are estimates, not actual events.</div>
 </section>
 <section class="panel">
@@ -126,11 +128,11 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 <div class="stat"><div class="label">Remaining Partial Hours</div><strong id="remaining">—</strong></div>
 </div>
 <div class="warn no-print" id="warn"></div>
-<div class="toolbar no-print" style="margin-top:15px"><b>Estimated Cylinder Change Schedule</b><span class="muted">Each cylinder is listed on the day it starts</span></div>
-<div class="tablewrap"><table><thead><tr><th class="dayc">Day</th><th>Start Date</th><th>Gas Starting Time</th><th>Starting Hour Meter</th><th>End Date</th><th>Ending Time</th><th>End Hour Meter</th><th>Hours per Gas</th></tr></thead><tbody id="rows"><tr><td colspan="8">Enter monthly readings and select Generate.</td></tr></tbody><tfoot id="foot"></tfoot></table></div>
+<div class="toolbar no-print" style="margin-top:15px"><b>Estimated Cylinder Change Schedule</b><span class="muted">Cylinders are listed in order: No. 1, 2, 3 ...</span></div>
+<div class="tablewrap"><table><thead><tr><th class="dayc">No.</th><th>Start Date</th><th>Gas Starting Time</th><th>Starting Hour Meter</th><th>End Date</th><th>Ending Time</th><th>End Hour Meter</th><th>Hours per Gas</th></tr></thead><tbody id="rows"><tr><td colspan="8">Enter monthly readings and select Generate.</td></tr></tbody><tfoot id="foot"></tfoot></table></div>
 </section>
 </div>
-<div class="ver no-print">Gas System · v12.1.1</div></div></main>
+<div class="ver no-print">Gas System · v13.1</div></div></main>
 <div id="pv"><div id="pvBar" class="no-print"><button class="btn" id="pvBack" type="button">← Back</button><button class="btn primary" id="pvPrint" type="button">🖨 Print / Save PDF</button></div><div id="allPrint"></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -165,33 +167,22 @@ $('addOutage').onclick=()=>{
  if(generated)generate(true);
 };
 
-function buildRows(cycles,Y,M,dim,offInfo){
- const cells=c=>`<td>${c.s.date}</td><td>${c.s.time}</td><td>${fmt(c.sm)}</td><td>${c.e.date}</td><td>${c.e.time}</td><td>${fmt(c.em)}</td><td>${c.dur}</td>`;
- const blank='<td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
-
- // one row per calendar day of the selected month
- const byStart={};cycles.forEach(c=>{(byStart[c.s.date]=byStart[c.s.date]||[]).push(c)});
- const used=new Set(),rows=[];
- for(let d=1;d<=dim;d++){
-   const key=Y+'-'+pad(M)+'-'+pad(d);
-   const o=offInfo(key);
-   if(o){
-     let label=o.type.toUpperCase()+' — OUT OF SERVICE';
-     const tags=[];
-     if(key===addDay(o.from,1))tags.push('taken out '+o.from.slice(5)+' · meter '+fmt(o.outMeter));
-     if(key===addDay(o.to,-1))tags.push('returned '+o.to.slice(5)+' · meter '+fmt(o.retMeter));
-     if(tags.length)label+=' ('+tags.join(' / ')+')';
-     rows.push(`<tr><td class="day">${d}</td><td class="off ${o.type.toLowerCase()}" colspan="7">${label}</td></tr>`);
-     continue;
-   }
-   const list=byStart[key]||[];
-   if(!list.length){rows.push(`<tr><td class="day">${d}</td><td class="nochange" colspan="7">NO CYLINDER CHANGE</td></tr>`);continue}
-   list.forEach((c,i)=>{used.add(c);rows.push(`<tr><td class="day">${i===0?d:''}</td>${cells(c)}</tr>`)});
- }
- // cycles that start outside the selected month (only if times roll past the month end)
- const extra=cycles.filter(c=>!used.has(c));
- extra.forEach(c=>rows.push(`<tr><td class="day">${c.s.date.slice(5)}</td>${cells(c)}</tr>`));
-  return {rows,extra};
+const hm=mins=>{const h=Math.floor(mins/60),m=mins%60;return m?`${h}h ${pad(m)}m`:`${h} h`};
+// One row per cylinder (No. 1, 2, 3 ...), repair/service rows in date order, padded with empty ruled rows so every page is full like the paper form.
+function buildRows(cycles,Y,M,dim,offInfo,outs){
+ const so=[...(outs||[])].sort((x,y)=>x.from<y.from?-1:1),seq=[];let oi=0;
+ cycles.forEach(c=>{while(oi<so.length&&so[oi].from<c.s.date)seq.push({o:so[oi++]});seq.push({c})});
+ while(oi<so.length)seq.push({o:so[oi++]});
+ let n=0;
+ const rows=seq.map(it=>{
+  if(it.o){const o=it.o;return `<tr><td class="day">—</td><td class="off ${o.type.toLowerCase()}" colspan="7">${o.type.toUpperCase()} — OUT OF SERVICE · taken out ${o.from} (meter ${fmt(o.outMeter)}) → returned ${o.to} (meter ${fmt(o.retMeter)})</td></tr>`}
+  const c=it.c;n++;
+  return `<tr><td class="day">${n}</td><td>${c.s.date}</td><td>${c.s.time}</td><td>${fmt(c.sm)}</td><td>${c.e.date}</td><td>${c.e.time}</td><td>${fmt(c.em)}</td><td>${c.dur}</td></tr>`});
+ // up to 46 rows still fit one page (rows get slightly shorter); more than that continues on a second full page
+ const PER=34,one=rows.length<=46,target=one?Math.max(PER,rows.length):Math.ceil(rows.length/PER)*PER;
+ while(rows.length<target)rows.push('<tr><td class="day"></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>');
+ const rh=(one?234/target:6.9).toFixed(2);
+ return {rows:rows.map(r=>r.replace('<tr>',`<tr style="--rh:${rh}mm">`)),extra:[]};
 }
 function genData(month,forklift,startDate,a,b,outs,silent){
  const outages=outs;const offInfo=key=>{for(const o of outs){if(key>o.from&&key<o.to)return o}return null};
@@ -229,12 +220,8 @@ function genData(month,forklift,startDate,a,b,outs,silent){
  const shiftHours=[6,7,9];
  // One whole-hour shift start per calendar day, so a cylinder always starts at exactly the date/time the previous one ended.
  const shiftOf=key=>{let h=seed0;for(let i=0;i<key.length;i++)h=(h*31+key.charCodeAt(i))>>>0;h=(1664525*h+1013904223)>>>0;return shiftHours[Math.floor(h/4294967296*3)]};
- const durations=[]; let previous=-1;
- for(let i=0;i<500;i++){
-   let d=9+rand()*2;
-   if(Math.abs(d-previous)<0.18) d=9+((d-9+0.63)%2);
-   durations.push(Math.round(d*60)/60); previous=d;
- }
+ const pool=(cfg.dur||'9,10,11').split(',').map(x=>Number(x.trim())).filter(x=>x>0),durations=[];let p1=-1,p2=-1;
+ for(let i=0;i<500;i++){let d,g=0;do{d=pool[Math.floor(rand()*pool.length)];g++}while(g<20&&pool.length>1&&d===p1&&d===p2);durations.push(d);p2=p1;p1=d}
  // Position (date, time, meter) at t operating hours since month start.
  function locate(t,isStart){
    let acc=0;
@@ -256,10 +243,10 @@ function genData(month,forklift,startDate,a,b,outs,silent){
    const d=durations[idx];
    const s=locate(elapsed,true),e=locate(elapsed+d,false);
    const mins=Math.round(d*60),dh=Math.floor(mins/60),dm=mins%60;
-   cycles.push({s,e,sm:s.meter,em:e.meter,dur:`${dh}h ${pad(dm)}m`});
+   cycles.push({s,e,sm:s.meter,em:e.meter,dur:hm(mins)});
    elapsed+=d;idx++;
  }
- const {rows,extra}=buildRows(cycles,Y,M,dim,offInfo);
+ const {rows,extra}=buildRows(cycles,Y,M,dim,offInfo,outs);
  if(extra.length)warnings.push(`${extra.length} cylinder(s) start outside ${month}. They are listed at the bottom with their date.`);
  return {rows,warnings,total,count:cycles.length,elapsed,month,forklift};
 }
@@ -291,7 +278,7 @@ const now=new Date();$('month').value=now.getFullYear()+'-'+pad(now.getMonth()+1
 
 // ===== V10: Real entry, menu, settings, password, auto-fill =====
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
-let recs=LS('fge_rec')||[],cfg=Object.assign({fl:[],co:{},win:24},LS('fge_cfg')||{});
+let recs=LS('fge_rec')||[],cfg=Object.assign({fl:[],co:{},win:24,dur:'9,10,11'},LS('fge_cfg')||{});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);let touched=false;
 recs.forEach(r=>{if(!r.id){r.id=uid();r.createdAt=r.createdAt||Date.now();r.updatedAt=r.createdAt}});LS('fge_rec',recs);
 const saveCfg=()=>{cfg.ts=Date.now();LS('fge_cfg',cfg);Cloud.pushCfg()};
@@ -443,7 +430,7 @@ function realTable(f,m){
  const list=forkRecs(f);
  const cyc=[];
  for(let i=0;i+1<list.length;i++){const a=list[i],b=list[i+1],mins=Math.round((b.meter-a.meter)*60);
-  if(a.date.slice(0,7)===m)cyc.push({s:{date:a.date,time:a.time},e:{date:b.date,time:b.time},sm:a.meter,em:b.meter,dur:`${Math.floor(mins/60)}h ${pad(mins%60)}m`})}
+  if(a.date.slice(0,7)===m)cyc.push({s:{date:a.date,time:a.time},e:{date:b.date,time:b.time},sm:a.meter,em:b.meter,dur:hm(mins)})}
  const [Y,M]=m.split('-').map(Number),dim=new Date(Y,M,0).getDate();
  const {rows}=buildRows(cyc,Y,M,dim,()=>null),tot=cyc.reduce((s,c)=>s+c.em-c.sm,0);
  return $('rows').parentNode.querySelector('thead').outerHTML+'<tbody>'+rows.join('')+`</tbody><tfoot><tr class="sum"><td colspan="2">TOTAL HOURS RUN</td><td colspan="2">${fmt(tot)} h</td><td colspan="2">GAS CYLINDERS USED</td><td colspan="2">${cyc.length}</td></tr></tfoot>`;
@@ -474,7 +461,7 @@ setInterval(()=>{if(!touched&&!$('vReal').classList.contains('hidden'))fillNow()
 $('rFl').onchange=()=>{LS('fge_lastf',$('rFl').value.trim());renderReal()};$('rMonth').onchange=renderReal;
 $('sSave').onclick=async()=>{
  if(!(await requireSupervisor()))return;
- const w=Number($('sWin').value);cfg.win=Number.isFinite(w)&&w>=0?w:24;
+ const w=Number($('sWin').value);cfg.win=Number.isFinite(w)&&w>=0?w:24;const dl=$('sDur').value.split(',').map(x=>Number(x.trim())).filter(x=>x>0);cfg.dur=dl.length?dl.join(','):'9,10,11';
  cfg.fl=[];cfg.co={};$('sFl').value.split('\n').forEach(l=>{const [n,...c]=l.split('|'),no=n.trim();if(no&&!cfg.fl.includes(no)){cfg.fl.push(no);const co=c.join('|').trim();if(co)cfg.co[no]=co}});saveCfg();lists();alert('Settings saved');
 };
 // Estimator: remember inputs and auto-fill from real records
@@ -514,7 +501,7 @@ $('eAll').onclick=()=>{
  if(!secs.length){alert('No saved forklift data for this month. Select a forklift (add it in Settings or Real Entry), enter its readings, then try again.');return}
  openPv(secs.join(''));
 };
-$('sFl').value=slines();$('sWin').value=cfg.win;lists();
+$('sFl').value=slines();$('sWin').value=cfg.win;$('sDur').value=cfg.dur||'9,10,11';lists();
 $('rMonth').value=keyOf(new Date()).slice(0,7);$('rFl').value=LS('fge_lastf')||'';fillNow();renderReal();
 
 
