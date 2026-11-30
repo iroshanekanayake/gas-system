@@ -91,7 +91,7 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 <div class="field"><label>Month</label><input type="month" id="month"></div>
 <div class="field"><label>Forklift Number</label><select id="forklift"></select></div>
 <div class="field"><label>Month Starting Date</label><input type="date" id="startDate"></div>
-<div class="field"><label>Daily Shift Start Pattern</label><input type="text" id="shiftStart" value="06:00 / 07:00 / 09:00 (whole hours)" readonly></div>
+<div class="field"><label>Daily Shift Start Pattern</label><input type="text" id="shiftStart" value="Random any time, day or night (any minute)" readonly></div>
 <div class="row">
 <div class="field"><label>Starting Hour Meter</label><input type="number" id="startMeter" min="0" step=".1" placeholder="e.g. 1250"></div>
 <div class="field"><label>Ending Hour Meter</label><input type="number" id="endMeter" min="0" step=".1" placeholder="e.g. 1450"></div>
@@ -132,7 +132,7 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 <div class="tablewrap"><table><thead><tr><th class="dayc">No.</th><th>Start Date</th><th>Gas Starting Time</th><th>Starting Hour Meter</th><th>End Date</th><th>Ending Time</th><th>End Hour Meter</th><th>Hours per Gas</th></tr></thead><tbody id="rows"><tr><td colspan="8">Enter monthly readings and select Generate.</td></tr></tbody><tfoot id="foot"></tfoot></table></div>
 </section>
 </div>
-<div class="ver no-print">Gas System · v13.2</div></div></main>
+<div class="ver no-print">Gas System · v13.4</div></div></main>
 <div id="pv"><div id="pvBar" class="no-print"><button class="btn" id="pvBack" type="button">← Back</button><button class="btn primary" id="pvPrint" type="button">🖨 Print / Save PDF</button></div><div id="allPrint"></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -217,11 +217,12 @@ function genData(month,forklift,startDate,a,b,outs,silent){
  let seed=0; for(let i=0;i<seedText.length;i++) seed=(seed*31+seedText.charCodeAt(i))>>>0;
  const seed0=seed;
  function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
- const shiftHours=[6,7,9];
- // One whole-hour shift start per calendar day, so a cylinder always starts at exactly the date/time the previous one ended.
- const shiftOf=key=>{let h=seed0;for(let i=0;i<key.length;i++)h=(h*31+key.charCodeAt(i))>>>0;h=(1664525*h+1013904223)>>>0;return shiftHours[Math.floor(h/4294967296*3)]};
+ // One random start time (any minute, 00:00-23:59 - the forklift also runs at night) per calendar day, so times look natural (06:54, 13:05, 02:23 ...).
+ // It is fixed per day, so a cylinder always starts at exactly the date/time the previous one ended.
+ const shiftOf=key=>{let h=seed0;for(let i=0;i<key.length;i++)h=(h*31+key.charCodeAt(i))>>>0;h=(1664525*h+1013904223)>>>0;h=(1664525*h+1013904223)>>>0;h=(Math.imul(h^(h>>>15),2246822519)>>>0);return Math.floor(h/4294967296*1440)};
  const pool=(cfg.dur||'9,10,11').split(',').map(x=>Number(x.trim())).filter(x=>x>0),durations=[];let p1=-1,p2=-1;
  for(let i=0;i<500;i++){let d,g=0;do{d=pool[Math.floor(rand()*pool.length)];g++}while(g<20&&pool.length>1&&d===p1&&d===p2);durations.push(d);p2=p1;p1=d}
+ const dayNo=k=>{const [y,m,d]=k.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
  // Position (date, time, meter) at t operating hours since month start.
  function locate(t,isStart){
    let acc=0;
@@ -232,16 +233,19 @@ function genData(month,forklift,startDate,a,b,outs,silent){
        let j=0,within=0;
        if(g.days.length&&g.perDay>0){j=Math.floor(x/g.perDay+1e-9);if(j>=g.days.length)j=g.days.length-1;within=x-j*g.perDay}
        const day=g.days[j]||g.win[0];
-       const tot=shiftOf(day)*60+Math.round(within*60);
-       return {date:addDay(day,Math.floor(tot/1440)),time:pad(Math.floor((tot%1440)/60))+':'+pad(tot%60),meter:g.from+x};
+       const tot=shiftOf(day)+Math.round(within*60);
+       return {date:addDay(day,Math.floor(tot/1440)),time:pad(Math.floor((tot%1440)/60))+':'+pad(tot%60),meter:g.from+x,abs:dayNo(day)*1440+tot};
      }
      acc+=g.hours;
    }
  }
- let elapsed=0,idx=0;const cycles=[];
+ let elapsed=0,idx=0,prevE=null;const cycles=[];
  while(idx<durations.length && elapsed+durations[idx]<=total+0.000001 && cycles.length<500){
    const d=durations[idx];
-   const s=locate(elapsed,true),e=locate(elapsed+d,false);
+   const s=prevE||locate(elapsed,true),e=locate(elapsed+d,false);
+   // A cylinder can never end before it has run its hours, and the next one starts exactly when this one ends.
+   const minEnd=s.abs+Math.round(d*60);if(e.abs<minEnd){e.abs=minEnd;const dd=Math.floor(minEnd/1440);e.date=addDay(startDate,dd-dayNo(startDate));e.time=pad(Math.floor((minEnd%1440)/60))+':'+pad(minEnd%60)}
+   prevE=e;
    const mins=Math.round(d*60),dh=Math.floor(mins/60),dm=mins%60;
    cycles.push({s,e,sm:s.meter,em:e.meter,dur:hm(mins)});
    elapsed+=d;idx++;
