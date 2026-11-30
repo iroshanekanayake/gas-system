@@ -61,7 +61,7 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 #modalBox .recovery{font:700 22px ui-monospace,monospace;letter-spacing:2px;text-align:center;padding:14px;border:2px dashed var(--orange);border-radius:10px;margin:12px 0;color:#b4620c}
 .ver{text-align:center;color:#8794a0;font-size:11px;padding:8px}
 @media print{#cloudStatus,.ver{display:none!important}}
-@media print{table{width:100%}th{height:11mm}td{height:var(--rh,6.9mm)!important;padding:0 2px!important}td,th{border-color:#222!important}tr{break-inside:avoid}tfoot{display:table-row-group}tr.sum td{height:8mm!important}}
+@media print{@page{size:A4 portrait;margin:8mm}html,body{height:auto!important;margin:0!important;padding:0!important}table{width:100%}th{height:9mm}td{height:var(--rh,6.4mm)!important;padding:0 2px!important;line-height:1.1;overflow:hidden}td,th{border-color:#222!important}tr{break-inside:avoid}tfoot{display:table-row-group}tr.sum td{height:7mm!important}#printHeading,.ph0{margin:0 0 4px!important}#printMeta,.pm0{margin-bottom:3px!important}main{padding:0!important}.allp-s{break-inside:avoid;page-break-inside:avoid}.panel{margin:0!important}}
 </style></head>
 <body>
 <header class="no-print"><div class="brand"><div class="logo">⛽</div><div><b>FORKLIFT GAS CONSUMPTION</b><small>MONTHLY METER ANALYSIS & ESTIMATED REAL RECORDS · ESTIMATOR</small></div></div><span id="cloudStatus" onclick="Cloud.info()">● Not synced</span><div class="menu"><button class="btn" id="goReal"><i>⛽</i>Real Entry</button><button class="btn" id="goSet"><i>⚙</i>Settings</button><button class="btn" onclick="window.print()"><i>🖨</i>Print / PDF</button></div></header>
@@ -132,7 +132,7 @@ td.day,th.dayc{position:sticky;left:0;z-index:1}th.dayc{background:#e9edf0}
 <div class="tablewrap"><table><thead><tr><th class="dayc">No.</th><th>Start Date</th><th>Gas Starting Time</th><th>Starting Hour Meter</th><th>End Date</th><th>Ending Time</th><th>End Hour Meter</th><th>Hours per Gas</th></tr></thead><tbody id="rows"><tr><td colspan="8">Enter monthly readings and select Generate.</td></tr></tbody><tfoot id="foot"></tfoot></table></div>
 </section>
 </div>
-<div class="ver no-print">Gas System · v13.1</div></div></main>
+<div class="ver no-print">Gas System · v13.2</div></div></main>
 <div id="pv"><div id="pvBar" class="no-print"><button class="btn" id="pvBack" type="button">← Back</button><button class="btn primary" id="pvPrint" type="button">🖨 Print / Save PDF</button></div><div id="allPrint"></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -181,7 +181,7 @@ function buildRows(cycles,Y,M,dim,offInfo,outs){
  // up to 46 rows still fit one page (rows get slightly shorter); more than that continues on a second full page
  const PER=34,one=rows.length<=46,target=one?Math.max(PER,rows.length):Math.ceil(rows.length/PER)*PER;
  while(rows.length<target)rows.push('<tr><td class="day"></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>');
- const rh=(one?234/target:6.9).toFixed(2);
+ const rh=(one?Math.min(6.4,214/target):6.4).toFixed(2);
  return {rows:rows.map(r=>r.replace('<tr>',`<tr style="--rh:${rh}mm">`)),extra:[]};
 }
 function genData(month,forklift,startDate,a,b,outs,silent){
